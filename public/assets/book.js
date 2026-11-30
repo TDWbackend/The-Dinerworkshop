@@ -1,11 +1,13 @@
 /* Booking form. Normally a pop-up that any link with [data-book] opens; on a page with a
    #bookInline element it sits in the page instead, always open, and [data-book] scrolls to it.
-   Three steps: occasion → party → details. On submit the request is saved to the booking backend
+   Four steps: occasion → party → details → budget. On submit the request is saved to the booking backend
    (assets/db.js) for Ian to accept or decline; if the backend is not set up, or cannot be reached,
    it opens WhatsApp to Ian with every answer filled in instead. */
 (function () {
   const WA = "6580710506";
-  const MAIL = "thedinerworkshop@gmail.com";
+  const LAST = 4, DONE = 5;                   // the last step of the form, and the closing screen
+  // budget per guest: the two menus Ian offers
+  const budgets = [[150, "Minimum 7 dishes"], [250, "Minimum 11 dishes"]];
   const MIN_G = 6, MAX_G = 10;              // doc: minimum 6, maximum 10 guests
   const LEAD_DAYS = 14;                       // doc: at least 2 weeks in advance
 
@@ -33,7 +35,7 @@
           <img src="/assets/book/house.jpg" alt="" class="on"><img src="/assets/book/trees.jpg" alt=""><img src="/assets/book/gate.jpg" alt="">
         </div>
         <img class="bk__logo" src="/assets/logo-ink.png" alt="The Dinerworkshop">
-        <p class="bk__label" id="bkLabel">01 / 03 · The Occasion</p>
+        <p class="bk__label" id="bkLabel">01 / 04 · The Occasion</p>
         <div class="bk__bar"><span id="bkBar"></span></div>
       </div>
 
@@ -53,7 +55,7 @@
             <output id="bkGuests" aria-live="polite">6 guests</output>
             <button type="button" id="bkPlus" aria-label="More guests"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 9h12M9 3v12"/></svg></button>
           </div>
-          <p class="bk__note">Group Size: 6–10 guests · Wed – Sun</p>
+          <p class="bk__note">Group Size: 6–10 guests · Tue – Sun</p>
           <div class="bk__field" id="bkDateF" role="group" aria-labelledby="bkDateL">
             <span id="bkDateL">Preferred date</span>
             <input type="hidden" name="date" id="bkDate">
@@ -70,8 +72,8 @@
                 <li class="k-res" id="bkCalKeyRes" hidden>Reserved</li>
               </ul>
             </div>
-            <em class="hint">Wednesday to Sunday, at least 2 weeks in advance.</em>
-            <em class="bk__err" id="bkDateErr">Please choose a Wednesday to Sunday at least 2 weeks from today.</em>
+            <em class="hint">Tuesday to Sunday, at least 2 weeks in advance.</em>
+            <em class="bk__err" id="bkDateErr">Please choose a Tuesday to Sunday at least 2 weeks from today.</em>
           </div>
           <label class="bk__field">
             <span>Dietary requirements</span>
@@ -96,9 +98,9 @@
             <em class="bk__err">Please add a number we can reach you on.</em>
           </label>
           <label class="bk__field bk__line" id="bkEmailF">
-            <span>Email address <small>Optional</small></span>
-            <input type="email" name="email" autocomplete="email">
-            <em class="bk__err">That email doesn’t look right.</em>
+            <span>Email address</span>
+            <input type="email" name="email" autocomplete="email" required>
+            <em class="bk__err">Please add your email address.</em>
           </label>
           <label class="bk__field bk__line" id="bkBdayF">
             <span>Birthday <small>Optional</small></span>
@@ -106,10 +108,17 @@
             <em class="bk__err">That date doesn’t look right.</em>
           </label>
           <input type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        </section>
+
+        <section class="bk__step" data-step="4">
+          <h2>Your budget per guest.</h2>
+          <div class="bk__occ bk__budget" id="bkBudgetF">
+            ${budgets.map(([n, t]) => `<input type="radio" name="budget" id="bk-b${n}" value="${n}"><label for="bk-b${n}">${tick}<b>$${n}</b><span>${t}</span></label>`).join("")}
+          </div>
           <p class="bk__personal">Ian will be in touch personally to discuss your preferred evening.</p>
         </section>
 
-        <section class="bk__step bk__done" data-step="4">
+        <section class="bk__step bk__done" data-step="5">
           <h2 id="bkDoneTitle">Thank you.</h2>
           <p class="bk__sub" id="bkDoneSub"></p>
           <p class="alt"><span id="bkAltLead"></span> <a id="bkWaAgain" href="#" target="_blank" rel="noopener"></a>.</p>
@@ -132,7 +141,7 @@
   if (inline) { root.classList.add("bk--inline", "is-open"); root.setAttribute("aria-hidden", "false"); form.removeAttribute("aria-modal"); form.setAttribute("role", "form"); }
   const steps = [...root.querySelectorAll(".bk__step")];
   const sketches = [...root.querySelectorAll(".bk__sketch img")];
-  const labels = ["01 / 03 · The Occasion", "02 / 03 · Your Party", "03 / 03 · Your Details", "Request sent to WhatsApp"];
+  const labels = ["01 / 04 · The Occasion", "02 / 04 · Your Party", "03 / 04 · Your Details", "04 / 04 · Your Budget", "Request sent to WhatsApp"];
   let step = 1, guests = MIN_G, opener = null, waUrl = "", busy = false;
 
   // the booking backend: evenings Ian has already confirmed cannot be requested again
@@ -144,21 +153,22 @@
     .catch(() => {});
 
   // the closing screen, three ways: saved for Ian, handed to WhatsApp, or could not be saved
-  const DATE_ERR = "Please choose a Wednesday to Sunday at least 2 weeks from today.";
+  const DATE_ERR = "Please choose a Tuesday to Sunday at least 2 weeks from today.";
   const TAKEN_ERR = "That evening is already reserved. Please choose another date.";
   function done(how) {
     const sub = $("bkDoneSub"), lead = $("bkAltLead"), wa = $("bkWaAgain"), alt = root.querySelector(".bk__done .alt");
     alt.hidden = false;
-    if (how === "saved") {
-      labels[3] = "Request received";
-      sub.textContent = "Your request has been received. Ian will be in touch personally to discuss your preferred evening.";
+    if (how === "saved" || how === "mailed") {
+      labels[LAST] = "Request received";
+      sub.textContent = "Your request has been received. Ian will be in touch personally to discuss your preferred evening."
+        + (how === "mailed" ? " A copy of your request is on its way to your email." : "");
       alt.hidden = true;                                   // nothing for the guest to send: Ian contacts them
     } else if (how === "failed") {
-      labels[3] = "Send your request on WhatsApp";
+      labels[LAST] = "Send your request on WhatsApp";
       sub.textContent = "We could not send your request just now. Please send it to Ian on WhatsApp and he will be in touch personally.";
       lead.textContent = ""; wa.textContent = "Open WhatsApp";
     } else {
-      labels[3] = "Request sent to WhatsApp";
+      labels[LAST] = "Request sent to WhatsApp";
       sub.textContent = "Your request is ready in WhatsApp. Press send there and Ian will be in touch personally to discuss your preferred evening.";
       lead.textContent = "WhatsApp didn’t open?"; wa.textContent = "Try again";
     }
@@ -182,10 +192,10 @@
     steps.forEach(s => { const on = +s.dataset.step === n; s.classList.toggle("is-on", on); s.classList.toggle("is-back", on && !!back); });
     sketches.forEach((im, i) => im.classList.toggle("on", i === Math.min(n, 3) - 1));
     $("bkLabel").textContent = labels[n - 1];
-    $("bkBar").style.width = (Math.min(n, 3) / 3 * 100) + "%";
-    $("bkNext").textContent = n === 3 ? "Request a table" : n === 4 ? (inline ? "Book another" : "Close") : "Continue";
-    $("bkFine").hidden = n !== 3;
-    $("bkBack").hidden = n === 1 || n === 4;
+    $("bkBar").style.width = (Math.min(n, LAST) / LAST * 100) + "%";
+    $("bkNext").textContent = n === LAST ? "Request a table" : n === DONE ? (inline ? "Book another" : "Close") : "Continue";
+    $("bkFine").hidden = n !== LAST;
+    $("bkBack").hidden = n === 1 || n === DONE;
     form.setAttribute("aria-labelledby", n === 1 ? "bkTitle1" : "");
     form.setAttribute("aria-label", n === 1 ? "" : labels[n - 1]);
     body.scrollTop = 0;
@@ -196,14 +206,16 @@
 
   function sync() {
     if (step === 1) $("bkNext").disabled = !form.occasion.value;
+    else if (step === LAST) $("bkNext").disabled = !form.budget.value || busy;
     else $("bkNext").disabled = false;
   }
   form.addEventListener("change", sync);
   // picking an occasion moves on by itself after a beat
   root.querySelectorAll("input[name=occasion]").forEach(r => r.addEventListener("click", () => setTimeout(() => step === 1 && go(2), 380)));
+  root.querySelectorAll("input[name=budget]").forEach(r => r.addEventListener("change", sync));
 
   function flag(id, bad) { $(id).classList.toggle("is-bad", bad); return !bad; }
-  const openDay = v => { const d = new Date(v + "T12:00:00").getDay(); return d === 0 || d >= 3; };   // doc: Wed to Sun
+  const openDay = v => { const d = new Date(v + "T12:00:00").getDay(); return d !== 1; };   // Tuesday to Sunday
 
   // the date: a month of evenings. Closed days and evenings Ian has confirmed cannot be picked.
   const MONTHS_AHEAD = 12;
@@ -269,7 +281,7 @@
     const okName = flag("bkNameF", !form.name.value.trim());
     const okPhone = flag("bkPhoneF", form.phone.value.replace(/\D/g, "").length < 8);
     const e = form.email.value.trim();
-    const okMail = flag("bkEmailF", !!e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    const okMail = flag("bkEmailF", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     const bd = form.birthday.value;
     const okBday = flag("bkBdayF", !!bd && (bd < "1900-01-01" || bd > iso(new Date())));
     return okName && okPhone && okMail && okBday;
@@ -286,7 +298,8 @@
       "",
       "Occasion: " + form.occasion.value,
       "Guests: " + guests,
-      "Preferred date: " + prettyDate(form.date.value)
+      "Preferred date: " + prettyDate(form.date.value),
+      "Budget per guest: $" + form.budget.value
     ];
     if (form.dietary.value.trim()) lines.push("Dietary requirements: " + form.dietary.value.trim());
     if (form.notes.value.trim()) lines.push("About our evening: " + form.notes.value.trim());
@@ -300,24 +313,27 @@
     e.preventDefault();
     if (step === 1) { if (form.occasion.value) go(2); return; }
     if (step === 2) { if (checkStep2()) go(3); else (grid.querySelector('button[tabindex="0"]') || $("bkCalNext")).focus(); return; }
-    if (step === 3) {
-      if (!checkStep3()) { const bad = root.querySelector(".bk__field.is-bad input"); if (bad) bad.focus(); return; }
+    if (step === 3) { if (checkStep3()) go(LAST); else { const bad = root.querySelector(".bk__field.is-bad input"); if (bad) bad.focus(); } return; }
+    if (step === LAST) {
+      if (!form.budget.value) return;
       const text = message();
       waUrl = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
       $("bkWaAgain").href = waUrl;
       $("bkDoneTitle").textContent = "Thank you, " + form.name.value.trim().split(" ")[0] + ".";
-      if (!DB) { window.open(waUrl, "_blank", "noopener"); done("wa"); go(4); return; }
+      if (!DB) { window.open(waUrl, "_blank", "noopener"); done("wa"); go(DONE); return; }
       if (busy) return;
-      if (form.company.value) { done("saved"); go(4); return; }      // a robot filled the hidden field: accept nothing
+      if (form.company.value) { done("saved"); go(DONE); return; }      // a robot filled the hidden field: accept nothing
       busy = true;
       $("bkNext").disabled = true;
       $("bkNext").textContent = "Sending…";
       const val = n => form[n].value.trim() || null;
-      DB.call("/rest/v1/bookings", { method: "POST", prefer: "return=minimal", body: {
+      // the site's own route saves the request, then emails the guest and Ian (app/api/booking-request)
+      DB.fn("booking-request", {
         dining_date: form.date.value, guests, occasion: form.occasion.value || null,
         name: form.name.value.trim(), phone: form.phone.value.trim(),
-        email: val("email"), birthday: form.birthday.value || null, dietary: val("dietary"), notes: val("notes")
-      } }).then(() => done("saved"), () => done("failed")).then(() => { busy = false; go(4); });
+        email: val("email"), birthday: form.birthday.value || null, dietary: val("dietary"), notes: val("notes"),
+        budget: Number(form.budget.value)
+      }).then(out => done(out && out.emailed ? "mailed" : "saved"), () => done("failed")).then(() => { busy = false; go(DONE); });
       return;
     }
     if (inline) { fresh(); return; }
@@ -328,13 +344,13 @@
   function open(e) {
     if (e) e.preventDefault();
     if (inline) {   // the form is already on the page: bring it into view
-      if (step === 4) fresh();
+      if (step === DONE) fresh();
       const top = root.getBoundingClientRect().top + scrollY - 110;
       scrollTo({ top, behavior: "smooth" });
       return;
     }
     opener = document.activeElement;
-    if (step === 4) fresh();
+    if (step === DONE) fresh();
     drawCal();
     root.classList.add("is-open");
     root.setAttribute("aria-hidden", "false");

@@ -13,7 +13,7 @@ export default function HomePage() {
     <>
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap"} precedence="dw" />
       <link rel="stylesheet" href="/assets/pages/home.css?v=3" precedence="dw" />
-      <link rel="stylesheet" href="/assets/book.css?v=2" precedence="dw" />
+      <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href="/assets/reviews.css" precedence="dw" />
       <link rel="stylesheet" href="/assets/pages/home-2.css?v=2" precedence="dw" />
@@ -235,7 +235,7 @@ export default function HomePage() {
               </div>
               <div className="exp__row">
                 <article className="ecard">
-                  <img src="/assets/experience/house-dusk-wide.jpg" alt="The Black and White colonial house at dusk, its windows lit" loading="lazy" style={{ objectPosition: "37% 50%" }} />
+                  <img src="/assets/experience/house-dusk.jpg?v=2" alt="The Black and White colonial house at dusk, its windows lit" loading="lazy" style={{ objectPosition: "62% 50%" }} />
                   <div className="ecard__body">
                     <h3>
                       The Arrival
@@ -407,7 +407,7 @@ export default function HomePage() {
                 </span>
               </address>
               <p style={{ marginTop: "14px" }}>
-                Wed – Sun
+                Tue – Sun
                 <br />
                 <span className="foot__muted">
                   7:00 PM til late
@@ -454,8 +454,8 @@ export default function HomePage() {
       <Scripts
         srcs={[
           "/assets/pages/home.js?v=2",
-          "/assets/db.js?v=4",
-          "/assets/book.js?v=9",
+          "/assets/db.js?v=5",
+          "/assets/book.js?v=10",
           "/assets/wa.js?v=2",
           "/assets/fly.js?v=2",
           "/assets/reviews.js",

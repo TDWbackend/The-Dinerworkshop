@@ -16,8 +16,8 @@ export default function AdminPage() {
       <dialog id="dlg"></dialog>
       <Scripts
         srcs={[
-          "/assets/db.js?v=4",
-          "/assets/admin.js?v=6",
+          "/assets/db.js?v=5",
+          "/assets/admin.js?v=7",
         ]}
       />
     </>

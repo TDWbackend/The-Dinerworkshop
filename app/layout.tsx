@@ -28,6 +28,9 @@ const env = {
   url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
   pay: process.env.NEXT_PUBLIC_CLAYPOT_PAY === "true",
+  // whether the server can save claypot orders and send emails (true or false only: the keys themselves never leave the server)
+  orders: !!(process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY),
+  mail: !!process.env.RESEND_API_KEY,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

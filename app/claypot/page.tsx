@@ -16,7 +16,7 @@ export default function ClaypotPage() {
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href="/assets/reviews.css" precedence="dw" />
       <link rel="stylesheet" href="/assets/pages/claypot-2.css?v=1" precedence="dw" />
-      <link rel="stylesheet" href="/assets/book.css?v=2" precedence="dw" />
+      <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400&family=Inter:wght@300;400;500&display=swap"} precedence="dw" />
       <link rel="stylesheet" href="/assets/type.css?v=17" precedence="dw" />
       <link rel="stylesheet" href="/assets/motion.css?v=5" precedence="dw" />
@@ -386,16 +386,15 @@ export default function ClaypotPage() {
                 </em>
               </label>
             </div>
-            {/* shown only when orders are paid online: the invoice and receipt go to this address */}
-            <label className="order__field" id="fEmail" hidden>
+            <label className="order__field" id="fEmail">
               <span className="order__label">
                 Email address
               </span>
               {" "}
-              <input type="email" name="email" autoComplete="email" />
+              <input type="email" name="email" autoComplete="email" required />
               {" "}
               <em className="err">
-                Please add an email address for your receipt.
+                Please add your email address.
               </em>
             </label>
             <div className="order__total">
@@ -409,7 +408,7 @@ export default function ClaypotPage() {
             <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: "0" }} />
             {" "}
             <button className="btn" type="submit" id="oBtn">
-              {"Order on WhatsApp "}
+              {"Place Order "}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
@@ -487,7 +486,7 @@ export default function ClaypotPage() {
                 </span>
               </address>
               <p style={{ marginTop: "14px" }}>
-                Wed – Sun
+                Tue – Sun
                 <br />
                 <span className="foot__muted">
                   7:00 PM til late
@@ -533,9 +532,9 @@ export default function ClaypotPage() {
       </footer>
       <Scripts
         srcs={[
-          "/assets/pages/claypot.js?v=2",
-          "/assets/db.js?v=4",
-          "/assets/book.js?v=9",
+          "/assets/pages/claypot.js?v=3",
+          "/assets/db.js?v=5",
+          "/assets/book.js?v=10",
           "/assets/wa.js?v=2",
           "/assets/reviews.js",
           "/assets/btn.js",

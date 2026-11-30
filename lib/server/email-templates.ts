@@ -1,8 +1,16 @@
 // The wording and design of every email the site sends. Pure functions (no network, no secrets), so
 // scripts/preview-emails.mjs can render them to files for checking.
-//   bookingConfirmed  to the guest, when Ian confirms their evening
-//   claypotReceipt    to the guest, the invoice and payment receipt for a paid claypot order
-//   claypotNotify     to Ian, "a new claypot order has been paid"
+//   To the guest
+//     bookingReceived    their private dining request has reached Ian
+//     bookingConfirmed   Ian has confirmed the evening: date, time and address
+//     bookingCancelled   the booking was cancelled, or the request could not be taken
+//     claypotReceived    their claypot order has reached Ian, who will contact them on WhatsApp
+//     claypotConfirmed   Ian has confirmed the order (it is paid) and is preparing it
+//     claypotCancelled   the order was cancelled
+//     claypotReceipt     invoice and receipt, only for an order paid online by Stripe
+//   To Ian
+//     bookingNotify      a new private dining request
+//     claypotNotify      a new claypot order
 
 export type Mail = { subject: string; html: string; text: string };
 type Row = [string, string];
@@ -65,14 +73,69 @@ The Dinerworkshop<br>${esc(WHERE)}<br><a href="${p.site}" style="color:${SOFT};t
   return { html, text };
 }
 
-export type Booking = { name: string; dining_date: string; dining_time: string; guests: number; occasion?: string | null; dietary?: string | null };
+export type Booking = { name: string; dining_date: string; dining_time?: string | null; guests: number; occasion?: string | null; dietary?: string | null;
+  phone?: string | null; email?: string | null; birthday?: string | null; notes?: string | null; budget?: number | null };
 export type Order = { name: string; phone: string; email?: string | null; qty: number; total: number; invoice_no: number;
-  pickup_date: string; paid_at?: string | null; created_at: string; keep_pot?: boolean | null };
+  pickup_date: string; paid?: boolean | null; paid_at?: string | null; created_at: string; keep_pot?: boolean | null };
 export type Edition = { label: string; price: number };
+
+const dayMonth = (iso: string) =>
+  new Date(String(iso).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-SG", { day: "numeric", month: "long", timeZone: "UTC" });
+
+// to the guest, the moment their request is saved: it has reached Ian, and it is not a confirmation yet
+export function bookingReceived(r: Booking, site: string): Mail {
+  const rows: Row[] = [["Preferred date", longDate(r.dining_date)], ["Guests", String(r.guests)]];
+  if (r.budget) rows.push(["Budget per guest", "$" + r.budget]);
+  if (r.occasion) rows.push(["Occasion", r.occasion]);
+  if (r.dietary) rows.push(["Dietary requirements", r.dietary]);
+  return { subject: "We have received your request", ...layout({
+    site, label: "Private Dining", heading: "Thank you for your request",
+    intro: [`Dear ${first(r.name)},`, "Ian has received your request for a private dining evening at The Dinerworkshop. He will be in touch personally to let you know if your preferred evening is available."],
+    rows,
+    outro: ["This email is not a confirmation yet. Your evening is confirmed once Ian has been in touch.",
+      "A 50% non-refundable payment secures your exclusive evening on the calendar. Remaining 50% payment on the day of dining."],
+  }) };
+}
+
+// to Ian: a new request is waiting in the desk
+export function bookingNotify(r: Booking, site: string): Mail {
+  const rows: Row[] = [["Preferred date", longDate(r.dining_date)], ["Guests", String(r.guests)]];
+  if (r.budget) rows.push(["Budget per guest", "$" + r.budget]);
+  if (r.occasion) rows.push(["Occasion", r.occasion]);
+  rows.push(["Name", r.name], ["WhatsApp", r.phone || "Not given"], ["Email", r.email || "Not given"]);
+  if (r.birthday) rows.push(["Birthday", dayMonth(r.birthday)]);
+  if (r.dietary) rows.push(["Dietary requirements", r.dietary]);
+  if (r.notes) rows.push(["About their evening", r.notes]);
+  return { subject: `New booking request: ${r.name}, ${r.guests} guests, ${longDate(r.dining_date)}`, ...layout({
+    site, label: "The bookings desk", heading: "New booking request",
+    intro: [`${r.name} has asked for a private dining evening. They have been emailed that you will be in touch.`],
+    rows,
+    button: { text: "Open the desk", url: site + "/admin" },
+    outro: [],
+  }) };
+}
+
+// to the guest: a confirmed evening was cancelled, or (declined) the request could not be taken
+export function bookingCancelled(r: Booking, declined: boolean, site: string): Mail {
+  const rows: Row[] = [["Date", longDate(r.dining_date)], ["Guests", String(r.guests)]];
+  return declined
+    ? { subject: "About your request at The Dinerworkshop", ...layout({
+        site, label: "Private Dining", heading: "About your request",
+        intro: [`Dear ${first(r.name)},`, "Thank you for thinking of The Dinerworkshop. We are sorry that we are not able to host your evening on the date you asked for."],
+        rows,
+        outro: ["You are most welcome to request another evening on our website."],
+      }) }
+    : { subject: "Your evening at The Dinerworkshop has been cancelled", ...layout({
+        site, label: "Private Dining", heading: "Your booking has been cancelled",
+        intro: [`Dear ${first(r.name)},`, "Your private dining evening at The Dinerworkshop has been cancelled."],
+        rows,
+        outro: [`If this is not what you expected, reach Ian on WhatsApp at ${WHATSAPP}.`],
+      }) };
+}
 
 export function bookingConfirmed(r: Booking, site: string): Mail {
   const rows: Row[] = [
-    ["Date", longDate(r.dining_date)], ["Time", clock(r.dining_time)], ["Guests", String(r.guests)],
+    ["Date", longDate(r.dining_date)], ["Time", clock(r.dining_time || "")], ["Guests", String(r.guests)],
     ["Where", "The Dinerworkshop, " + WHERE],
   ];
   if (r.occasion) rows.push(["Occasion", r.occasion]);
@@ -90,6 +153,40 @@ export function bookingConfirmed(r: Booking, site: string): Mail {
 const invoiceOf = (o: Order) => "CP-" + o.invoice_no;
 const itemOf = (ed: Edition) => `Signature Claypot Rice, ${ed.label}`;
 
+const collectRows = (o: Order, ed: Edition): Row[] => [["Order", invoiceOf(o)], ["Item", `${o.qty} x ${itemOf(ed)}`], ["Total", money(o.total) + " (SGD)"],
+  ["Collection", longDate(o.pickup_date)], ["Collect from", "The Dinerworkshop, " + WHERE]];
+
+// to the guest, the moment their order is saved: Ian has it and will contact them on WhatsApp
+export function claypotReceived(o: Order, ed: Edition, site: string): Mail {
+  return { subject: `We have received your Claypot Rice order ${invoiceOf(o)}`, ...layout({
+    site, label: "Signature Claypot Rice", heading: "Thank you for your order",
+    intro: [`Dear ${first(o.name)},`, "Ian has received your order. He will contact you on WhatsApp to confirm it and arrange payment."],
+    rows: collectRows(o, ed),
+    outro: ["Your order is confirmed once payment has been received."],
+  }) };
+}
+
+// to the guest, when Ian moves the order to confirmed (it is paid): he is preparing it
+export function claypotConfirmed(o: Order, ed: Edition, site: string): Mail {
+  return { subject: `Your Claypot Rice order ${invoiceOf(o)} is confirmed`, ...layout({
+    site, label: "Signature Claypot Rice", heading: "Your order is confirmed",
+    intro: [`Dear ${first(o.name)},`, "Thank you. Your payment has been received and your order is confirmed. Ian is preparing your Claypot Rice."],
+    rows: collectRows(o, ed),
+    outro: ["We will contact you with regards to your scheduled pick-up time 3 days before your pick-up.",
+      `For anything at all, reach Ian on WhatsApp at ${WHATSAPP}.`],
+  }) };
+}
+
+// to the guest, when the order is cancelled
+export function claypotCancelled(o: Order, ed: Edition, site: string): Mail {
+  return { subject: `Your Claypot Rice order ${invoiceOf(o)} has been cancelled`, ...layout({
+    site, label: "Signature Claypot Rice", heading: "Your order has been cancelled",
+    intro: [`Dear ${first(o.name)},`, "Your Claypot Rice order has been cancelled."],
+    rows: [["Order", invoiceOf(o)], ["Item", `${o.qty} x ${itemOf(ed)}`], ["Collection", longDate(o.pickup_date)]],
+    outro: [`If this is not what you expected, reach Ian on WhatsApp at ${WHATSAPP}.`],
+  }) };
+}
+
 export function claypotReceipt(o: Order, ed: Edition, site: string): Mail {
   const paidOn = longDate(new Date(Date.parse(o.paid_at || o.created_at) + 8 * 3600 * 1000).toISOString());   // Singapore date
   return { subject: `Your Claypot Rice order ${invoiceOf(o)}: invoice and receipt`, ...layout({
@@ -106,8 +203,9 @@ export function claypotReceipt(o: Order, ed: Edition, site: string): Mail {
 export function claypotNotify(o: Order, ed: Edition, site: string): Mail {
   return { subject: `New claypot order ${invoiceOf(o)}: ${o.qty} x ${ed.label}, ${longDate(o.pickup_date)}`, ...layout({
     site, label: "The bookings desk", heading: "New claypot order",
-    intro: [`${o.name} has ordered and paid.`],
-    rows: [["Order", invoiceOf(o)], ["Pots", `${o.qty} x ${itemOf(ed)}`], ["Collection", longDate(o.pickup_date)], ["Paid", money(o.total)],
+    intro: [o.paid ? `${o.name} has ordered and paid.`
+      : `${o.name} has placed an order. They have been emailed that you will contact them on WhatsApp. Move the order to Confirmed in the desk once they have paid.`],
+    rows: [["Order", invoiceOf(o)], ["Pots", `${o.qty} x ${itemOf(ed)}`], ["Collection", longDate(o.pickup_date)], [o.paid ? "Paid" : "Total", money(o.total)],
       ["Name", o.name], ["WhatsApp", o.phone], ["Email", o.email || "Not given"],
       ...(o.keep_pot ? [["Also asked about", "Rent or Keep The Pot"] as Row] : [])],
     button: { text: "Open the desk", url: site + "/admin" },

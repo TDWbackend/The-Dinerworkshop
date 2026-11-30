@@ -19,7 +19,7 @@
 .bk__sketch img.on { opacity: .92; transform: none; }
 .bk__label { position: relative; z-index: 2; margin-top: 18px; font-size: 11px; letter-spacing: .26em; text-transform: uppercase; color: var(--muted); }
 .bk__bar { position: relative; z-index: 2; margin-top: 12px; height: 2px; background: var(--line); }
-.bk__bar span { position: absolute; left: 0; top: 0; bottom: 0; width: 33.34%; background: var(--red); transition: width .6s var(--ease); }
+.bk__bar span { position: absolute; left: 0; top: 0; bottom: 0; width: 25%; background: var(--red); transition: width .6s var(--ease); }
 
 .bk__close { position: absolute; top: 18px; right: 18px; z-index: 4; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: rgba(246, 241, 232, .86); color: var(--ink); border: 1px solid var(--line); cursor: pointer; transition: background .3s; }
 .bk__close:hover { background: var(--cream-2); }
@@ -140,3 +140,8 @@ html.bk-lock { overflow: hidden; }
 .bk--inline .bk__card { width: 100%; max-width: 560px; max-height: none; height: auto; opacity: 1; transform: none; box-shadow: 0 30px 70px rgba(42, 29, 22, .14); }
 .bk--inline .bk__body { overflow: visible; }
 @media (max-width: 600px) { .bk--inline .bk__card { height: auto; max-height: none; border: 1px solid rgba(42, 29, 22, .22); transform: none; } .bk--inline .bk__card::before { display: block; } }
+
+/* budget per guest: the same two-up choice as the occasion, with the price set large */
+.bk__budget label { gap: 6px; }
+.bk__budget b { font-family: var(--serif); font-weight: 300; font-size: 38px; line-height: 1; letter-spacing: -.02em; }
+.bk__budget span { font-family: var(--sans); font-size: 12.5px; line-height: 1.4; letter-spacing: 0; white-space: nowrap; color: var(--muted); }

@@ -13,7 +13,7 @@ export default function ClassesPage() {
     <>
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap"} precedence="dw" />
       <link rel="stylesheet" href="/assets/pages/classes.css?v=1" precedence="dw" />
-      <link rel="stylesheet" href="/assets/book.css?v=2" precedence="dw" />
+      <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400&family=Inter:wght@300;400;500&display=swap"} precedence="dw" />
       <link rel="stylesheet" href="/assets/type.css?v=17" precedence="dw" />
@@ -329,7 +329,7 @@ export default function ClassesPage() {
                 </span>
               </address>
               <p style={{ marginTop: "14px" }}>
-                Wed – Sun
+                Tue – Sun
                 <br />
                 <span className="foot__muted">
                   7:00 PM til late
@@ -376,8 +376,8 @@ export default function ClassesPage() {
       <Scripts
         srcs={[
           "/assets/pages/classes.js?v=1",
-          "/assets/db.js?v=4",
-          "/assets/book.js?v=9",
+          "/assets/db.js?v=5",
+          "/assets/book.js?v=10",
           "/assets/wa.js?v=2",
           "/assets/btn.js",
           "/assets/motion.js?v=5",

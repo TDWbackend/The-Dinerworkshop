@@ -3,15 +3,18 @@
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, see app/layout.tsx). The publishable key is safe in the browser because the
    database's row-level security only lets visitors add a booking request and ask which evenings are taken.
    Secret keys never reach this file: they live in the server routes under app/api.
-   While the values are empty the booking form simply works through WhatsApp, as before. */
+   While the values are empty the booking form simply works through WhatsApp, as before.
+   Requests and orders are saved through this site's own routes (app/api/booking-request, app/api/claypot-order),
+   which also send the emails. */
 window.DW_DB = (() => {
   const env = window.DW_ENV || {};
   const url = env.url || "";
   const key = env.key || "";
   const ready = !!(url && key);
-  // Claypot orders are paid online by Stripe. NEXT_PUBLIC_CLAYPOT_PAY=true turns this on, only once the Stripe keys
-  // are set; until then the order form hands over to WhatsApp as before.
-  const pay = !!env.pay;
+  // Claypot orders are saved for Ian, who arranges payment on WhatsApp. That needs the Supabase secret key on the
+  // server (`orders`); until it is set the order form hands over to WhatsApp as before.
+  // Paying online by Stripe is a separate switch (NEXT_PUBLIC_CLAYPOT_PAY=true), off unless the Stripe keys are set.
+  const pay = !!env.pay, orders = !!env.orders, mail = !!env.mail;
 
   // one request; `token` is a signed-in admin's access token (visitors send none)
   async function request(base, path, { method = "GET", body, token, prefer, timeout = 9000 } = {}) {
@@ -43,5 +46,5 @@ window.DW_DB = (() => {
   // this site's own server routes (payment page, emails): app/api/<name>/route.ts
   const fn = (name, body, token) => request("", "/api/" + name, { method: "POST", body, token, timeout: 25000 });
 
-  return { url, key, ready, pay: ready && pay, call, fn };
+  return { url, key, ready, pay: ready && pay, orders: ready && orders, mail, call, fn };
 })();

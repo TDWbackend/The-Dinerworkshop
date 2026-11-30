@@ -4,7 +4,7 @@ import "server-only";
 export const SB_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
 export const PUBLISHABLE = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
 // The secret key (sb_secret_... or the older service_role key). It skips the database's rules, so it is only ever
-// set in Vercel > Environment Variables (never NEXT_PUBLIC_, never in the repo). Needed for Stripe payments only.
+// set in Vercel > Environment Variables (never NEXT_PUBLIC_, never in the repo). Needed to save claypot orders.
 export const SERVICE = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 export const SITE = (process.env.SITE_URL ?? "https://www.thedinerworkshop.com").replace(/\/+$/, "");
 

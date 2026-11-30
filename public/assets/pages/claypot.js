@@ -116,12 +116,24 @@ document.querySelectorAll(".rv").forEach(el => io.observe(el));
   total();
 
   const flag = (id, bad) => { $(id).classList.toggle("is-bad", bad); return !bad; };
+  // how the note under the button reads: saved for Ian, handed to WhatsApp, or could not be saved
+  const note = how => {
+    const saved = how === "saved" || how === "mailed";
+    $("oSentText").textContent = how === "mailed" ? "Thank you. Your order has been received and a copy is on its way to your email. Ian will contact you on WhatsApp to confirm it."
+      : saved ? "Thank you. Your order has been received. Ian will contact you on WhatsApp to confirm it."
+      : how === "failed" ? "We could not send your order just now. Please send it to Ian on WhatsApp:"
+      : "Your order is ready in WhatsApp. Press send there to reach Ian. WhatsApp didn’t open?";
+    $("oAgain").textContent = how === "failed" ? "Open WhatsApp" : "Try again";
+    $("oAgain").hidden = saved; $("oSentDot").hidden = saved;
+    $("oSent").classList.add("on");
+  };
   form.addEventListener("submit", e => {
     e.preventDefault();
     const okD = flag("fDate", !form.date.value || form.date.value < tomorrow() || !isMonday(form.date.value));
     const okN = flag("fName", !form.name.value.trim());
     const okP = flag("fPhone", form.phone.value.replace(/\D/g, "").length < 8);
-    if (!(okD && okN && okP)) { const bad = form.querySelector(".order__field.is-bad input"); if (bad) bad.focus(); return; }
+    const okE = flag("fEmail", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.value.trim()));
+    if (!(okD && okN && okP && okE)) { const bad = form.querySelector(".order__field.is-bad input"); if (bad) bad.focus(); return; }
     const ed = form.querySelector("input[name=edition]:checked");
     const [y, m, d] = form.date.value.split("-").map(Number);
     const when = new Date(y, m - 1, d).toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -133,39 +145,36 @@ document.querySelectorAll(".rv").forEach(el => io.observe(el));
       `Preferred collection date: ${when}`
     ];
     if (form.keep.checked) lines.push("I'd also like to enquire about the Limited-Edition \"Rent or Keep The Pot\" release.");
-    lines.push("", "Name: " + form.name.value.trim(), "WhatsApp: " + form.phone.value.trim());
+    lines.push("", "Name: " + form.name.value.trim(), "WhatsApp: " + form.phone.value.trim(), "Email: " + form.email.value.trim());
     const url = "https://wa.me/6580710506?text=" + encodeURIComponent(lines.join("\n"));
     $("oAgain").href = url;
-    // how the note under the button reads: saved for Ian, handed to WhatsApp, or could not be saved
-    const note = how => {
-      const saved = how === "saved";
-      $("oSentText").textContent = saved ? "Your order has been received. Ian will confirm your order personally on WhatsApp."
-        : how === "failed" ? "We could not send your order just now. Please send it to Ian on WhatsApp:"
-        : "Your order is ready in WhatsApp. Press send there to reach Ian. WhatsApp didn’t open?";
-      $("oAgain").textContent = how === "failed" ? "Open WhatsApp" : "Try again";
-      $("oAgain").hidden = saved; $("oSentDot").hidden = saved;
-      $("oSent").classList.add("on");
-    };
-    // online payment (assets/db.js: pay) sends the guest to the Stripe payment page; the order is confirmed
-    // when the payment arrives. Without it the order goes to Ian on WhatsApp as before.
-    const DB = window.DW_DB && window.DW_DB.pay ? window.DW_DB : null;
+    // Three ways an order leaves this page (assets/db.js):
+    //   orders   the site saves it for Ian and emails the guest; Ian arranges payment on WhatsApp
+    //   pay      the guest pays online on the Stripe page (only if that is switched on)
+    //   neither  the order is handed to WhatsApp, as before the backend existed
+    const DB = window.DW_DB && (window.DW_DB.orders || window.DW_DB.pay) ? window.DW_DB : null;
     if (!DB) { note("wa"); window.open(url, "_blank", "noopener"); return; }
-    if (!flag("fEmail", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.value.trim()))) { form.email.focus(); return; }
     if (busy) return;
     busy = true; $("oBtn").disabled = true;
-    DB.fn("claypot-checkout", {
+    const order = {
       pickup_date: form.date.value, edition: ed.dataset.key, qty, keep_pot: form.keep.checked,
       name: form.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(), company: form.company.value
-    }).then(out => { if (!out || !out.url) throw 0; location.href = out.url; })
-      .catch(() => { note("failed"); busy = false; $("oBtn").disabled = false; });
+    };
+    const failed = () => { note("failed"); busy = false; $("oBtn").disabled = false; };
+    if (DB.pay) DB.fn("claypot-checkout", order).then(out => { if (!out || !out.url) throw 0; location.href = out.url; }).catch(failed);
+    // once saved the button stays off, so the same order is not sent twice
+    else DB.fn("claypot-order", order).then(out => { if (!out || !out.ok) throw 0; note(out.emailed ? "mailed" : "saved"); }).catch(failed);
   });
-  // with online payment on, the form asks for an email and the button pays instead of opening WhatsApp
+  // the button says what it will do: place the order, pay online, or open WhatsApp
   document.addEventListener("dw:ready", () => {
-    if (!(window.DW_DB && window.DW_DB.pay)) return;
-    $("fEmail").hidden = false;
-    const b = $("oBtn");
-    [...b.childNodes].forEach(n => { if (n.nodeType === 3 || (n.classList && n.classList.contains("btn__roll"))) n.remove(); });
-    b.prepend(document.createTextNode("Pay and Place Order "));
+    const D = window.DW_DB || {};
+    const label = text => {
+      const b = $("oBtn");
+      [...b.childNodes].filter(n => n.nodeType === 3 || (n.classList && n.classList.contains("btn__roll"))).forEach(n => b.removeChild(n));
+      b.prepend(document.createTextNode(text + " "));
+    };
+    if (!D.pay) { if (!D.orders) label("Order on WhatsApp"); return; }
+    label("Pay and Place Order");
     $("oFine").textContent = "Secure payment by Stripe. Your invoice and receipt arrive by email.";
     // back from the payment page
     const back = new URLSearchParams(location.search).get("paid");

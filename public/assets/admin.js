@@ -7,7 +7,8 @@
   const OCCASIONS = ["A celebration", "An evening with friends", "A family gathering", "A private occasion"];
   const STATUS = { pending: "Request", accepted: "Confirmed", completed: "Finished", declined: "Declined", cancelled: "Cancelled" };
   const ED = { tasting: { label: "The ‘Tasting’ Edition", short: "Tasting", price: 80 }, grand: { label: "The ‘Grand’ Edition", short: "Grand", price: 150 } };
-  const OSTATUS = { confirmed: "To prepare", pending: "Waiting for you", collected: "Collected", cancelled: "Cancelled", unpaid: "Payment not finished" };
+  // a claypot order: new (Ian arranges payment on WhatsApp) → confirmed (paid, it goes into the accounts) → collected
+  const OSTATUS = { pending: "New orders", confirmed: "Confirmed (paid)", collected: "Collected", cancelled: "Cancelled", unpaid: "Payment not finished" };
   const METHODS = { paynow: "PayNow", bank: "Bank transfer", cash: "Cash", card: "Card", stripe: "Stripe", other: "Other" };
   const KINDS = { dining: "Dining", claypot: "Claypot", other: "Other" };
   const VIEWS = { overview: "Overview", bookings: "Dining", orders: "Claypot", calendar: "Calendar", guests: "Guests", accounts: "Accounts" };
@@ -16,11 +17,11 @@
 
   let session = null, rows = [], orders = [], customers = [], payments = [], loadedAt = 0;
   const off = { orders: false, crm: false };                // parts of the database that are not set up yet
-  let view = "overview", tab = "pending", pickedDay = null, otab = "confirmed", opicked = null, gq = "";
+  let view = "overview", tab = "pending", pickedDay = null, otab = "pending", opicked = null, gq = "";
   const firstOfMonth = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d; };
   let month = firstOfMonth(), big = firstOfMonth(), dash = firstOfMonth(), acc = firstOfMonth();
   // Dining and Claypot each show as a list or as a board of columns; the choice is remembered on this device
-  const boards = { bookings: false, orders: false };
+  const boards = { bookings: false, orders: true };
   try { Object.assign(boards, JSON.parse(localStorage.getItem("dwDeskBoards") || "{}")); } catch (_) {}
   try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (_) {}
 
@@ -68,6 +69,13 @@
       ? `Hi ${first(r.name)}, this is Ian from The Dinerworkshop. I would be delighted to host your group of ${r.guests} on ${longDate(r.dining_date)} at ${clock(r.dining_time)}.`
       : `Hi ${first(r.name)}, this is Ian from The Dinerworkshop. Thank you for your request for ${r.guests} guests on ${longDate(r.dining_date)}.`);
   }
+  // A website request keeps the guest's budget as the first line of its notes ("Budget per guest: $150",
+  // written by app/api/booking-request): the budget, and the notes without that line.
+  const BUDGET_LINE = /^Budget per guest: \$(\d+)\n?/;
+  const budgetOf = r => { const m = BUDGET_LINE.exec(r.notes || ""); return m ? Number(m[1]) : null; };
+  const notesOf = r => String(r.notes || "").replace(BUDGET_LINE, "").trim();
+  const WHERE = "The Dinerworkshop, 17 Admiralty Road East, Singapore 759975";
+  const mailNote = () => DB.mail ? null : el("p", { class: "note", text: "Emails are not switched on yet (the email key is not in Vercel), so guests and you are not emailed. Everything else works." });
   // a birthday as "14 March", and the date it next falls on
   const bdayText = v => fmt(v, { day: "numeric", month: "long" });
   function nextBirthday(v) {
@@ -193,10 +201,62 @@
     if (ok === true) { r.confirmed_email_at = new Date().toISOString(); render(); toast(`Confirmation emailed to ${r.email}.`); }
     else toast("The email could not be sent: " + ok);
   }
-  async function emailReceipt(o) {
-    const ok = await sendMail("claypot_receipt", o);
-    if (ok === true) { o.receipt_email_at = new Date().toISOString(); render(); toast(`Invoice and receipt emailed to ${o.email}.`); }
+  // the confirmation of a claypot order ("it is paid, Ian is preparing it"); an order paid online by Stripe gets
+  // its invoice and receipt instead
+  const viaStripe = o => paysOf(o, "claypot_orders").some(p => p.method === "stripe");
+  async function emailOrder(o) {
+    const ok = await sendMail(viaStripe(o) ? "claypot_receipt" : "claypot_confirmed", o);
+    if (ok === true) { o.receipt_email_at = new Date().toISOString(); render(); toast(`Confirmation emailed to ${o.email}.`); }
     else toast("The email could not be sent: " + ok);
+  }
+  // Cancel a booking or an order, or decline a request: Ian sees who will be emailed before anything is sent.
+  // `ask` is the form's wording, `body` the change to save, `kind` the email.
+  function closeDialog(row, table, ask, body, kind, after) {
+    const mail = el("input", { type: "checkbox", checked: !!row.email });
+    const err = el("p", { class: "err", role: "alert", hidden: true });
+    const save = el("button", { class: "btn", type: "submit", text: ask.button });
+    show(el("form", { class: "form", onsubmit: async e => {
+      e.preventDefault();
+      save.disabled = true; err.hidden = true;
+      try {
+        const out = await api(`/rest/v1/${table}?id=eq.${encodeURIComponent(row.id)}`, { method: "PATCH", body, prefer: "return=representation" });
+        Object.assign(row, (out && out[0]) || body);
+        dlg.close(); render();
+        let mailed = "";
+        if (mail.checked && row.email) {
+          const ok = await sendMail(kind, row);
+          mailed = ok === true ? ` ${row.email} has been emailed.` : " The email could not be sent: " + ok;
+        }
+        toast(ask.done + mailed);
+        if (after) after();
+      } catch (ex) { err.textContent = "Could not save: " + ex.message; err.hidden = false; save.disabled = false; }
+    } },
+      el("h2", { text: ask.title }),
+      el("p", { text: ask.text }),
+      row.email
+        ? el("div", { class: "form__check" }, el("label", null, mail, `${ask.mail} ${row.email}`))
+        : el("p", { text: "There is no email address here, so no email is sent. Tell them on WhatsApp." }),
+      err,
+      el("div", { class: "form__acts" }, save, btn("Keep it", () => dlg.close(), true))));
+  }
+  function closeBooking(r, status) {
+    const declining = status === "declined", paid = sum(paysOf(r, "bookings"), p => p.amount);
+    closeDialog(r, "bookings", {
+      title: declining ? `Decline ${r.name}'s request` : `Cancel ${r.name}'s booking`,
+      text: `${longDate(r.dining_date)}, ${r.guests} guests.` + (paid ? ` The ${money(paid)} recorded for it stays in the accounts until you untick the payment.` : ""),
+      mail: declining ? "Email that the evening cannot be hosted to" : "Email the cancellation to",
+      button: declining ? "Decline request" : "Cancel booking",
+      done: `${r.name}: ${STATUS[status].toLowerCase()}.`
+    }, { status }, "booking_cancelled");
+  }
+  function cancelOrder(o) {
+    const paid = sum(paysOf(o, "claypot_orders"), p => p.amount);
+    closeDialog(o, "claypot_orders", {
+      title: `Cancel ${o.name}'s order`,
+      text: `${o.qty} x ${edLabel(o)}, collection ${longDate(o.pickup_date)}.`
+        + (viaStripe(o) ? " It was paid online: refund it in Stripe as well." : paid ? ` The ${money(paid)} recorded for it stays in the accounts until you untick the payment.` : ""),
+      mail: "Email the cancellation to", button: "Cancel order", done: `${o.name}'s order is cancelled.`
+    }, { status: "cancelled" }, "claypot_cancelled");
   }
 
   /* ── payments: every one is a line in the accounts ── */
@@ -260,13 +320,17 @@
   function schedule(r, accepting) {
     const date = el("input", { type: "date", required: true, value: r.dining_date });
     const time = el("input", { type: "time", required: true, step: 900, value: hhmm(r.dining_time) });
-    const amount = el("input", { type: "number", min: 0, step: "0.01", inputmode: "decimal", value: r.amount == null ? "" : r.amount, placeholder: "Optional" });
+    const guests = el("input", { type: "number", required: true, min: 1, max: 30, value: r.guests });
+    // the price starts from the budget the guest chose (per guest x guests); Ian can change it
+    const budget = budgetOf(r);
+    const amount = el("input", { type: "number", min: 0, step: "0.01", inputmode: "decimal", value: r.amount != null ? r.amount : accepting && budget ? budget * r.guests : "", placeholder: "Optional" });
+    if (accepting && budget && r.amount == null) guests.addEventListener("input", () => { amount.value = budget * Math.max(1, Number(guests.value) || 1); });
     const mail = el("input", { type: "checkbox", checked: accepting && !!r.email });
     const err = el("p", { class: "err", role: "alert", hidden: true });
     const save = el("button", { class: "btn", type: "submit", text: accepting ? "Confirm booking" : "Save" });
     show(el("form", { class: "form", onsubmit: async e => {
       e.preventDefault();
-      const body = { dining_date: date.value, dining_time: time.value || DEFAULT_TIME, amount: amount.value === "" ? null : Number(amount.value) };
+      const body = { dining_date: date.value, dining_time: time.value || DEFAULT_TIME, guests: Number(guests.value), amount: amount.value === "" ? null : Number(amount.value) };
       if (accepting) body.status = "accepted";
       const clash = rows.find(x => x !== r && x.status === "accepted" && x.dining_date === body.dining_date);
       if (clash && !confirm(`${clash.name} is already confirmed for ${longDate(body.dining_date)}. Confirm ${r.name} for that evening as well?`)) return;
@@ -289,10 +353,11 @@
     } },
       el("h2", { text: accepting ? "Confirm " + r.name : "Change date or time" }),
       el("p", { text: accepting
-        ? `${r.name} asked for ${longDate(r.dining_date)}, ${r.guests} guests. Set the evening and the time.`
+        ? `${r.name} asked for ${longDate(r.dining_date)}, ${r.guests} guests${budget ? `, $${budget} per guest` : ""}. Check the date, the time and the address: this is what the confirmation email will say.`
         : `${r.name}, ${r.guests} guests. Tell them once it is saved.` }),
       el("div", { class: "form__row" }, lab("Date", date), lab("Time", time)),
-      lab("Price for the evening ($)", amount),
+      el("div", { class: "form__row" }, lab("Guests", guests), lab("Price for the evening ($)", amount)),
+      el("dl", { class: "pop__dl" }, el("div", null, el("dt", { text: "Address in the email" }), el("dd", { text: WHERE }))),
       r.email
         ? el("div", { class: "form__check" }, el("label", null, mail, `Email the confirmation to ${r.email}`))
         : el("p", { text: "No email address on this booking, so no confirmation email. Message them on WhatsApp." }),
@@ -330,8 +395,9 @@
         ` ${r.guests} guests${r.occasion ? " · " + r.occasion : ""}${r.amount != null ? " · " + money(r.amount) : ""}`),
       el("p", { class: "card__contact" }, el("a", { href: tel(r.phone), text: r.phone }), r.email && [" · ", el("a", { href: mailto(r.email), text: r.email })], bday && " · Birthday " + bdayText(bday)),
       (r.dietary || r.notes) && el("dl", { class: "pop__dl" },
+        budgetOf(r) && el("div", null, el("dt", { text: "Budget per guest" }), el("dd", { text: "$" + budgetOf(r) })),
         r.dietary && el("div", null, el("dt", { text: "Dietary requirements" }), el("dd", { text: r.dietary })),
-        r.notes && el("div", null, el("dt", { text: "About their evening" }), el("dd", { text: r.notes }))),
+        notesOf(r) && el("div", null, el("dt", { text: "About their evening" }), el("dd", { text: notesOf(r) }))),
       el("div", { class: "form__row" }, lab("Date", date), lab(pending ? "Time (set when you accept)" : "Time", time)),
       (live || r.status === "completed") && payLine(r, "bookings"),
       err,
@@ -339,8 +405,8 @@
         pending && btn("Accept", () => schedule(r, true)),
         open && (pending ? (save.className = "btn btn--ghost", save) : save),
         live && btn("Mark finished", then(() => setStatus(r, "completed")), true),
-        live && btn("Cancel booking", () => confirm(`Cancel ${r.name}'s booking on ${longDate(r.dining_date)}?`) && then(() => setStatus(r, "cancelled"))(), true),
-        pending && btn("Decline", then(() => setStatus(r, "declined")), true),
+        live && btn("Cancel booking", () => closeBooking(r, "cancelled"), true),
+        pending && btn("Decline", () => closeBooking(r, "declined"), true),
         r.status === "completed" && btn("Not finished yet", then(() => setStatus(r, "accepted")), true),
         el("a", { class: "btn btn--wa", href: waLink(r), target: "_blank", rel: "noopener", text: "WhatsApp" }),
         btn("All details", () => edit(r), true),
@@ -493,8 +559,8 @@
     else if (to === "accepted") { if (s === "completed") setStatus(r, "accepted"); else if (s !== "accepted") schedule(r, true); }      // confirming asks for the time
     else if (to === "completed") { if (s === "accepted") setStatus(r, "completed"); else if (s !== "completed") toast("Confirm the booking first, then it can be finished."); }
     else if (to === "closed") {
-      if (s === "pending") setStatus(r, "declined");
-      else if ((s === "accepted" || s === "completed") && confirm(`Cancel ${r.name}'s booking on ${longDate(r.dining_date)}?`)) setStatus(r, "cancelled");
+      if (s === "pending") closeBooking(r, "declined");
+      else if (s === "accepted" || s === "completed") closeBooking(r, "cancelled");
     }
   }
   const kanOrder = o => draggable(el("button", { class: "kan__card" + (o.status === "cancelled" ? " is-cancelled" : ""), type: "button", title: "Drag to another column, or tap to open" },
@@ -503,11 +569,7 @@
     el("span", { text: "Collection " + fmt(o.pickup_date, { weekday: "short", day: "numeric", month: "short" }) }),
     o.status !== "cancelled" ? el("em", { class: o.paid ? "is-ok" : "is-wait", text: o.paid ? "Paid" : "Not paid yet" }) : el("em", { text: "Cancelled" })),
     o, ".kan__col", (x, col) => dropOrder(x, col.dataset.key), () => editOrder(o));
-  function dropOrder(o, to) {
-    if (o.status === to) return;
-    if (to === "cancelled" && !confirm(`Cancel ${o.name}'s order for ${longDate(o.pickup_date)}?` + (paysOf(o, "claypot_orders").some(p => p.method === "stripe") ? " It was paid online: refund it in Stripe as well." : ""))) return;
-    setOrder(o, to);
-  }
+  const dropOrder = (o, to) => moveOrder(o, to);
 
   /* ── overview: the month at a glance ── */
   const monthPays = (key, kind) => payments.filter(p => String(p.paid_on).slice(0, 7) === key && (!kind || p.kind === kind));
@@ -580,12 +642,12 @@
       if (v !== (r.admin_notes || null)) patch(r, { admin_notes: v }, () => toast("Note saved."));
     } });
     const acts = [], past = r.dining_date < today(), guest = custOf(r.customer_id), bday = (guest && guest.birthday) || r.birthday;
-    if (r.status === "pending") acts.push(btn("Accept", () => schedule(r, true)), btn("Decline", () => setStatus(r, "declined"), true));
+    if (r.status === "pending") acts.push(btn("Accept", () => schedule(r, true)), btn("Decline", () => closeBooking(r, "declined"), true));
     if (r.status === "accepted") acts.push(btn("Mark finished", () => setStatus(r, "completed"), !past));
     acts.push(el("a", { class: "btn btn--wa", href: waLink(r), target: "_blank", rel: "noopener", text: "WhatsApp" }));
     if (r.status === "accepted" && r.email) acts.push(btn(r.confirmed_email_at ? "Email confirmation again" : "Email confirmation", () => emailBooking(r), true));
     if (r.status === "accepted") acts.push(btn("Change date or time", () => schedule(r, false), true),
-      btn("Cancel booking", () => confirm(`Cancel ${r.name}'s booking on ${longDate(r.dining_date)}?`) && setStatus(r, "cancelled"), true));
+      btn("Cancel booking", () => closeBooking(r, "cancelled"), true));
     if (r.status === "completed") acts.push(btn("Not finished yet", () => setStatus(r, "accepted"), true));
     if (r.status === "declined" || r.status === "cancelled") acts.push(btn("Back to requests", () => setStatus(r, "pending"), true));
     acts.push(btn("Edit", () => edit(r), true));
@@ -603,14 +665,14 @@
           el("span", { class: "chip chip--" + (r.status === "completed" ? "accepted" : r.status), text: STATUS[r.status] || r.status }),
           r.status === "accepted" && past ? el("span", { class: "chip chip--pending", text: "Evening has passed" }) : null,
           el("span", { class: "chip", text: r.source === "manual" ? "Added by you" : "From the website" })),
-        el("p", { class: "card__meta", text: `${r.guests} guests${r.occasion ? " · " + r.occasion : ""}${r.amount != null ? " · " + money(r.amount) : ""}` }),
+        el("p", { class: "card__meta", text: `${r.guests} guests${r.occasion ? " · " + r.occasion : ""}${budgetOf(r) ? ` · Budget $${budgetOf(r)} per guest` : ""}${r.amount != null ? " · " + money(r.amount) : ""}` }),
         el("p", { class: "card__contact" },
           el("a", { href: tel(r.phone), text: r.phone }),
           r.email && [" · ", el("a", { href: mailto(r.email), text: r.email })],
           bday && " · Birthday " + bdayText(bday)),
-        (r.dietary || r.notes) && el("dl", null,
+        (r.dietary || notesOf(r)) && el("dl", null,
           r.dietary && el("div", null, el("dt", { text: "Dietary requirements" }), el("dd", { text: r.dietary })),
-          r.notes && el("div", null, el("dt", { text: "About their evening" }), el("dd", { text: r.notes }))),
+          notesOf(r) && el("div", null, el("dt", { text: "About their evening" }), el("dd", { text: notesOf(r) }))),
         timed && payLine(r, "bookings"),
         el("label", { class: "field card__notes" }, el("span", { text: "Your notes" }), notes),
         el("div", { class: "card__acts" }, acts),
@@ -625,7 +687,7 @@
     for (let i = 0; i < lead; i++) cells.push(el("span"));
     for (let d = 1; d <= days; d++) {
       const key = iso(new Date(y, m, d)), dow = new Date(y, m, d).getDay(), has = by[key] || {};
-      const cls = ["cal__day", (dow === 1 || dow === 2) && "is-closed", key === t && "is-today", has.pending && "has-pending", has.accepted && "has-accepted", key === pickedDay && "is-picked"].filter(Boolean).join(" ");
+      const cls = ["cal__day", dow === 1 && "is-closed", key === t && "is-today", has.pending && "has-pending", has.accepted && "has-accepted", key === pickedDay && "is-picked"].filter(Boolean).join(" ");
       cells.push(el("button", { class: cls, type: "button", text: d, "aria-label": longDate(key) + (has.accepted ? ", confirmed" : has.pending ? ", request waiting" : ""), "aria-pressed": key === pickedDay ? "true" : "false",
         onclick: () => { pickedDay = pickedDay === key ? null : key; render(); } }));
     }
@@ -652,6 +714,7 @@
     const showing = pickedDay ? rows.filter(r => r.dining_date === pickedDay) : L[tab] || [];
     const names = { pending: "Requests", confirmed: "Confirmed", finished: "Finished", declined: "Declined" };
     page("Bookings",
+      mailNote(),
       el("div", { class: "stats" },
         el("div", { class: "stat" }, el("b", { text: L.pending.length }), el("span", { text: "Requests waiting for you" })),
         el("div", { class: "stat" }, el("b", { text: L.confirmed.filter(r => r.dining_date >= t).length }), el("span", { text: "Confirmed evenings ahead" })),
@@ -674,7 +737,10 @@
         miniCalendar()));
   }
 
-  /* ── claypot takeaway orders: paid online, so they arrive already confirmed ── */
+  /* ── claypot takeaway orders ──
+     A website order arrives as a NEW order and the guest is emailed that Ian will contact them on WhatsApp.
+     Ian arranges payment there, changing the order here if it changes, then moves it to CONFIRMED: only then
+     does the payment go into the accounts, and the guest is emailed that the order is being prepared. ── */
   const potsLine = list => Object.keys(ED).map(k => [list.filter(o => o.edition === k).reduce((n, o) => n + o.qty, 0), ED[k].short]).filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(" · ");
   const invoiceNo = o => o.invoice_no ? "CP-" + o.invoice_no : "";
   function orderWa(o) {
@@ -683,11 +749,71 @@
       ? `Hi ${first(o.name)}, this is Ian from The Dinerworkshop. Your Claypot Rice order (${what}) is confirmed for collection on ${longDate(o.pickup_date)}.`
       : `Hi ${first(o.name)}, this is Ian from The Dinerworkshop. Thank you for your Claypot Rice order (${what}) for ${longDate(o.pickup_date)}.`);
   }
-  function setOrder(o, status) {
-    patch(o, { status }, row => {
+  function setOrder(o, status, extra) {
+    patch(o, { status, ...(extra || {}) }, row => {
       if (status === "confirmed") toast(`${row.name}'s order is confirmed.`, { href: orderWa(row), text: "Message on WhatsApp" });
       else toast(`${row.name}: ${OSTATUS[status].toLowerCase()}.`);
     }, "claypot_orders");
+  }
+  // Moving an order to Confirmed means it has been paid: Ian says how much and how, it goes into the accounts,
+  // and the guest is emailed that the order is confirmed and being prepared.
+  function confirmOrder(o) {
+    const amount = el("input", { type: "number", required: true, min: 0, step: "0.01", inputmode: "decimal", value: o.total });
+    const method = el("select", null, Object.entries(METHODS).filter(([k]) => k !== "stripe").map(([k, t]) => el("option", { value: k, text: t })));
+    const date = el("input", { type: "date", required: true, value: today() });
+    const mail = el("input", { type: "checkbox", checked: !!o.email });
+    const err = el("p", { class: "err", role: "alert", hidden: true });
+    const save = el("button", { class: "btn", type: "submit", text: "Confirm order" });
+    show(el("form", { class: "form", onsubmit: async e => {
+      e.preventDefault();
+      const pay = { kind: "claypot", amount: Number(amount.value), method: method.value, paid_on: date.value,
+        payer: o.name, customer_id: o.customer_id || null, note: null, order_id: o.id };
+      save.disabled = true; err.hidden = true;
+      try {
+        const out = await api("/rest/v1/payments", { method: "POST", body: pay, prefer: "return=representation" });
+        payments.push((out && out[0]) || { ...pay, id: String(Date.now()), created_at: new Date().toISOString() });
+        const upd = { status: "confirmed", paid: true, paid_at: new Date().toISOString() };
+        const done = await api(`/rest/v1/claypot_orders?id=eq.${encodeURIComponent(o.id)}`, { method: "PATCH", body: upd, prefer: "return=representation" });
+        Object.assign(o, (done && done[0]) || upd);
+        dlg.close(); render();
+        let mailed = "";
+        if (mail.checked && o.email) {
+          const ok = await sendMail("claypot_confirmed", o);
+          if (ok === true) { o.receipt_email_at = new Date().toISOString(); render(); mailed = ` ${o.email} has been emailed.`; }
+          else mailed = " The email could not be sent: " + ok;
+        }
+        toast(`${o.name}'s order is confirmed and ${money(pay.amount)} is in the accounts.${mailed}`, { href: orderWa(o), text: "Message on WhatsApp" });
+      } catch (ex) { err.textContent = "Could not save: " + ex.message; err.hidden = false; save.disabled = false; }
+    } },
+      el("h2", { text: `Confirm ${o.name}'s order` }),
+      el("p", { text: `${o.qty} x ${edLabel(o)}, collection ${longDate(o.pickup_date)}. Confirm it once they have paid: the payment goes into the accounts.` }),
+      el("div", { class: "form__row" }, lab("Amount received ($)", amount), lab("Paid by", method)),
+      lab("Date received", date),
+      o.email
+        ? el("div", { class: "form__check" }, el("label", null, mail, `Email ${o.email} that the order is confirmed and being prepared`))
+        : el("p", { text: "No email address on this order, so no email is sent. Message them on WhatsApp." }),
+      err,
+      el("div", { class: "form__acts" }, save, btn("Close", () => dlg.close(), true))));
+  }
+  // an order moves between the columns: each move does what that column means
+  async function moveOrder(o, to) {
+    if (o.status === to) return;
+    if (to === "confirmed") { if (o.paid) setOrder(o, "confirmed"); else confirmOrder(o); }
+    else if (to === "cancelled") cancelOrder(o);
+    else if (to === "collected") { if (o.status === "confirmed") setOrder(o, "collected"); else toast("Confirm the order first, then it can be collected."); }
+    else if (to === "pending") {
+      // back to a new order: it is no longer paid, so its payment leaves the accounts
+      const mine = paysOf(o, "claypot_orders");
+      if (viaStripe(o)) { toast("This was paid through Stripe, so it stays confirmed. Refund it in Stripe to cancel it."); return; }
+      if (mine.length && !confirm(`Move ${o.name}'s order back to new orders? The ${money(sum(mine, p => p.amount))} recorded for it will be taken out of the accounts.`)) return;
+      try {
+        if (mine.length) {
+          await api(`/rest/v1/payments?order_id=eq.${encodeURIComponent(o.id)}`, { method: "DELETE" });
+          payments = payments.filter(p => !mine.includes(p));
+        }
+        setOrder(o, "pending", { paid: false, paid_at: null, receipt_email_at: null });
+      } catch (e) { if (session) toast("Could not save: " + e.message); }
+    }
   }
   function orderCard(o) {
     const notes = el("textarea", { value: o.admin_notes || "", placeholder: "Only you can see this", onblur: e => {
@@ -695,14 +821,15 @@
       if (v !== (o.admin_notes || null)) patch(o, { admin_notes: v }, () => toast("Note saved."), "claypot_orders");
     } });
     const acts = [], guest = custOf(o.customer_id);
-    if (o.status === "pending") acts.push(btn("Confirm", () => setOrder(o, "confirmed")), btn("Decline", () => setOrder(o, "cancelled"), true));
+    if (o.status === "pending") acts.push(btn("Confirm (paid)", () => moveOrder(o, "confirmed")));
     if (o.status === "confirmed") acts.push(btn("Mark collected", () => setOrder(o, "collected")));
     acts.push(el("a", { class: "btn btn--wa", href: orderWa(o), target: "_blank", rel: "noopener", text: "WhatsApp" }));
-    if (o.paid && o.email && o.status !== "unpaid") acts.push(btn(o.receipt_email_at ? "Email receipt again" : "Email invoice and receipt", () => emailReceipt(o), true));
-    if (o.status === "confirmed") acts.push(btn("Cancel order", () => confirm(`Cancel ${o.name}'s order for ${longDate(o.pickup_date)}?` + (paysOf(o, "claypot_orders").some(p => p.method === "stripe") ? " It was paid online: refund it in Stripe as well." : "")) && setOrder(o, "cancelled"), true));
-    if (o.status === "collected") acts.push(btn("Not collected yet", () => setOrder(o, "confirmed"), true));
-    if (o.status === "cancelled") acts.push(btn("Back to prepare", () => setOrder(o, "confirmed"), true));
     acts.push(btn("Edit", () => editOrder(o), true));
+    if (o.status === "confirmed" && o.email) acts.push(btn(o.receipt_email_at ? "Email confirmation again" : "Email confirmation", () => emailOrder(o), true));
+    if (o.status === "pending" || o.status === "confirmed") acts.push(btn("Cancel order", () => cancelOrder(o), true));
+    if (o.status === "confirmed") acts.push(btn("Back to new orders", () => moveOrder(o, "pending"), true));
+    if (o.status === "collected") acts.push(btn("Not collected yet", () => setOrder(o, "confirmed"), true));
+    if (o.status === "cancelled") acts.push(btn("Back to new orders", () => moveOrder(o, "pending"), true));
     if (guest) acts.push(btn("Guest record", () => guestDlg(guest), true));
     return el("article", { class: "card" + (o.status === "cancelled" ? " is-cancelled" : "") },
       el("div", { class: "card__date" },
@@ -722,7 +849,7 @@
         o.status !== "unpaid" && o.status !== "pending" && payLine(o, "claypot_orders"),
         el("label", { class: "field card__notes" }, el("span", { text: "Your notes" }), notes),
         el("div", { class: "card__acts" }, acts),
-        el("p", { class: "card__when", text: "Received " + stamp(o.created_at) + (o.receipt_email_at ? " · Invoice and receipt emailed " + stamp(o.receipt_email_at) : "") })));
+        el("p", { class: "card__when", text: "Received " + stamp(o.created_at) + (o.receipt_email_at ? " · Confirmation emailed " + stamp(o.receipt_email_at) : "") })));
   }
   function renderOrders() {
     const t = today(), key = ym(new Date());
@@ -733,9 +860,9 @@
       cancelled: orders.filter(o => o.status === "cancelled").reverse(),
       unpaid: orders.filter(o => o.status === "unpaid")
     };
-    // "waiting for you" and "payment not finished" only show when there is something in them
-    const names = Object.keys(OSTATUS).filter(k => L[k].length || k === "confirmed" || k === "collected" || k === "cancelled");
-    if (!names.includes(otab)) otab = "confirmed";
+    // "payment not finished" (an online payment page left open) only shows when there is something in it
+    const names = Object.keys(OSTATUS).filter(k => L[k].length || k !== "unpaid");
+    if (!names.includes(otab)) otab = "pending";
     const ahead = orders.filter(o => (o.status === "pending" || o.status === "confirmed") && o.pickup_date >= t);
     const toCook = L.confirmed.filter(o => o.pickup_date >= t);
     const days = [...new Set(ahead.map(o => o.pickup_date))].sort();
@@ -743,13 +870,16 @@
     const earned = sum(monthPays(key, "claypot"), p => p.amount);
     page("Claypot orders",
       off.orders && el("p", { class: "note", text: "The claypot orders table is not set up in the database yet. Run the latest schema.sql in Supabase, then press Refresh." }),
-      el("div", { class: "stats" },
+      DB.orders ? null : el("p", { class: "note", text: "Orders from the website are not saved here yet: the Supabase secret key is not in Vercel, so the order form still opens WhatsApp. You can add orders yourself." }),
+      mailNote(),
+      el("div", { class: "stats stats--4" },
+        el("div", { class: "stat" }, el("b", { text: L.pending.length }), el("span", { text: "New orders waiting for you" }), L.pending.length ? el("small", { text: potsLine(L.pending) }) : null),
         el("div", { class: "stat" }, el("b", { text: sum(toCook, o => o.qty) }), el("span", { text: "Pots to prepare" }), toCook.length ? el("small", { text: potsLine(toCook) }) : null),
         el("div", { class: "stat" }, el("b", { text: days[0] ? fmt(days[0], { day: "numeric", month: "short" }) : "None" }), el("span", { text: "Next collection day" }), days[0] && el("small", { text: potsLine(ahead.filter(o => o.pickup_date === days[0])) })),
         el("div", { class: "stat" }, el("b", { text: money(earned) }), el("span", { text: "Received this month" }))),
       boards.orders ? [
         el("div", { class: "toolbar toolbar--end" }, viewSwitch("orders")),
-        kanban(["pending", "confirmed", "collected", "cancelled"].filter(k => k !== "pending" || L.pending.length)
+        kanban(["pending", "confirmed", "collected", "cancelled"]
           .map(k => ({ key: k, title: OSTATUS[k], items: L[k], card: kanOrder, red: k === "cancelled" })))
       ] : el("div", { class: "cols" },
         el("section", null,
@@ -758,7 +888,7 @@
               el("button", { class: "tab", type: "button", role: "tab", "aria-selected": !opicked && otab === k ? "true" : "false", onclick: () => { otab = k; opicked = null; render(); } }, OSTATUS[k], el("i", { text: L[k].length })))),
             viewSwitch("orders")),
           opicked && el("div", { class: "dayline" }, el("span", { text: "Showing collection on " + longDate(opicked) }), btn("Show all", () => { opicked = null; render(); }, true)),
-          el("div", { class: "list" }, showing.length ? showing.map(orderCard) : el("p", { class: "empty", text: opicked ? "No orders for this day." : otab === "confirmed" ? "No pots to prepare." : "Nothing here yet." }))),
+          el("div", { class: "list" }, showing.length ? showing.map(orderCard) : el("p", { class: "empty", text: opicked ? "No orders for this day." : otab === "pending" ? "No new orders waiting." : otab === "confirmed" ? "No pots to prepare." : "Nothing here yet." }))),
         el("aside", { class: "cal", "aria-label": "Collection days" },
           el("div", { class: "cal__head" }, el("h2", { text: "Collection days" })),
           el("div", { class: "cal__list", style: "margin-top: 12px; padding-top: 0; border-top: 0" },
@@ -772,7 +902,7 @@
   }
   function editOrder(o) {
     const isNew = !o;
-    const v = o || { status: "confirmed", edition: "tasting", qty: 1, pickup_date: opicked || "" };
+    const v = o || { status: "pending", edition: "tasting", qty: 1, pickup_date: opicked || "" };
     const f = {
       name: el("input", { type: "text", required: true, maxlength: 120, value: v.name || "" }),
       phone: el("input", { type: "tel", required: true, maxlength: 40, value: v.phone || "" }),
@@ -781,10 +911,12 @@
       edition: el("select", null, Object.entries(ED).map(([k, e]) => el("option", { value: k, text: `${e.label} ($${e.price})` }))),
       qty: el("input", { type: "number", required: true, min: 1, max: 20, value: v.qty || 1 }),
       total: el("input", { type: "number", required: true, min: 0, value: v.total == null ? ED[v.edition].price * (v.qty || 1) : v.total }),
-      status: el("select", null, Object.entries(OSTATUS).filter(([k]) => k !== "unpaid" || v.status === "unpaid").map(([k, t]) => el("option", { value: k, text: t }))),
-      keep_pot: el("input", { type: "checkbox", checked: v.keep_pot })
+      keep_pot: el("input", { type: "checkbox", checked: v.keep_pot }),
+      admin_notes: el("textarea", { maxlength: 4000, value: v.admin_notes || "", placeholder: "Only you can see this" })
     };
-    f.edition.value = v.edition; f.status.value = v.status;
+    f.edition.value = v.edition;
+    // where an order stands is changed by moving it (the buttons below, or dragging its card), never by typing
+    const go = (label, fn, ghost) => btn(label, () => { dlg.close(); fn(); }, ghost);
     const price = () => { f.total.value = (ED[f.edition.value] || { price: 0 }).price * Math.max(1, Number(f.qty.value) || 1); };
     f.edition.addEventListener("change", price); f.qty.addEventListener("input", price);
     const err = el("p", { class: "err", role: "alert", hidden: true });
@@ -792,7 +924,7 @@
     show(el("form", { class: "form", onsubmit: async e => {
       e.preventDefault();
       const body = { name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim() || null, pickup_date: f.pickup_date.value, edition: f.edition.value,
-        qty: Number(f.qty.value), total: Number(f.total.value), status: f.status.value, keep_pot: f.keep_pot.checked };
+        qty: Number(f.qty.value), total: Number(f.total.value), status: v.status, keep_pot: f.keep_pot.checked, admin_notes: f.admin_notes.value.trim() || null };
       save.disabled = true; err.hidden = true;
       try {
         if (isNew) {
@@ -805,19 +937,28 @@
           Object.assign(o, (out && out[0]) || body);
         }
         sortByDate(orders, "pickup_date");
-        dlg.close(); render(); toast(isNew ? "Order added. Tick “Payment received” when they pay." : "Saved.");
+        dlg.close(); render(); toast(isNew ? "Order added to new orders. Move it to Confirmed once they have paid." : "Saved.");
       } catch (ex) { err.textContent = "Could not save: " + ex.message; err.hidden = false; save.disabled = false; }
     } },
-      el("h2", { text: isNew ? "Add an order" : "Edit order" }),
+      el("h2", { text: isNew ? "Add an order" : `${v.name}'s order` }),
+      !isNew && el("p", null, el("span", { class: "chip chip--" + (v.status === "confirmed" || v.status === "collected" ? "accepted" : v.status === "unpaid" ? "pending" : v.status), text: OSTATUS[v.status] || v.status }),
+        ` ${invoiceNo(v)}${v.paid ? " · Paid" : " · Not paid yet"}`),
       el("div", { class: "form__row" }, lab("Name", f.name), lab("WhatsApp number", f.phone)),
-      lab("Email (for the invoice and receipt)", f.email),
-      el("div", { class: "form__row" }, lab("Collection date", f.pickup_date), lab("Status", f.status)),
+      el("div", { class: "form__row" }, lab("Email", f.email), lab("Collection date", f.pickup_date)),
       el("div", { class: "form__row" }, lab("Edition", f.edition), lab("Number of pots", f.qty)),
       lab("Total ($)", f.total),
       el("div", { class: "form__check" }, el("label", null, f.keep_pot, "Asked about Rent or Keep The Pot")),
+      lab("Your notes", f.admin_notes),
       err,
       el("div", { class: "form__acts" },
-        save, btn("Close", () => dlg.close(), true), el("span", { class: "sp" }),
+        save,
+        !isNew && v.status === "pending" && go("Confirm (paid)", () => moveOrder(o, "confirmed")),
+        !isNew && v.status === "confirmed" && go("Mark collected", () => moveOrder(o, "collected")),
+        !isNew && v.phone && el("a", { class: "btn btn--wa", href: orderWa(v), target: "_blank", rel: "noopener", text: "WhatsApp" }),
+        !isNew && (v.status === "pending" || v.status === "confirmed") && go("Cancel order", () => cancelOrder(o), true),
+        !isNew && (v.status === "cancelled" || v.status === "confirmed") && go("Back to new orders", () => moveOrder(o, "pending"), true),
+        !isNew && v.status === "collected" && go("Not collected yet", () => moveOrder(o, "confirmed"), true),
+        btn("Close", () => dlg.close(), true), el("span", { class: "sp" }),
         !isNew && btn("Delete", async () => {
           if (!confirm(`Delete ${o.name}'s order for good? This cannot be undone. Any payment stays in the accounts.`)) return;
           try { await api(`/rest/v1/claypot_orders?id=eq.${encodeURIComponent(o.id)}`, { method: "DELETE" }); orders = orders.filter(x => x !== o); dlg.close(); render(); toast("Order deleted."); }
@@ -877,7 +1018,7 @@
       el("div", { class: "form__row" }, lab("Date", f.dining_date), lab("Time", f.dining_time)),
       el("div", { class: "form__row" }, lab("Guests", f.guests), lab("Status", f.status)),
       el("div", { class: "form__row" }, lab("Price for the evening ($)", f.amount), lab("Occasion", f.occasion)),
-      el("div", { class: "form__row" }, lab("Email (optional)", f.email), lab("Birthday (optional)", f.birthday)),
+      el("div", { class: "form__row" }, lab("Email", f.email), lab("Birthday (optional)", f.birthday)),
       lab("Dietary requirements", f.dietary),
       lab("About their evening", f.notes),
       el("datalist", { id: "occs" }, OCCASIONS.map(o => el("option", { value: o }))),
@@ -914,7 +1055,7 @@
     for (let i = 0; i < lead; i++) cells.push(el("div", { class: "big__day is-blank" }));
     for (let d = 1; d <= days; d++) {
       const k = iso(new Date(y, m, d)), dow = new Date(y, m, d).getDay();
-      const cell = el("div", { class: ["big__day", (dow === 1 || dow === 2) && "is-closed", k === t && "is-today"].filter(Boolean).join(" "), "data-day": k },
+      const cell = el("div", { class: ["big__day", dow === 1 && "is-closed", k === t && "is-today"].filter(Boolean).join(" "), "data-day": k },
         el("button", { class: "big__num", type: "button", "aria-label": "Add a booking on " + longDate(k), title: "Add a booking on this day", text: d, onclick: () => edit(null, { dining_date: k }) }),
         items(k));
       cells.push(cell);
