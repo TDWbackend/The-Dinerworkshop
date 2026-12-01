@@ -45,7 +45,7 @@ export const restaurant = {
   name: "The Dinerworkshop",
   alternateName: "The Diner Workshop",
   slogan: "Where Heritage Meets Culinary Curiosity.",
-  description: "Single-sitting private omakase dining in a Black & White colonial estate in Sembawang, Singapore. Cherished Hainanese family recipes studied, perfected and elevated by Chef Ian.",
+  description: "Single-sitting private omakase dining in a historic 1923 Black & White colonial estate in Sembawang, Singapore. Cherished Hainanese family recipes studied, perfected and elevated by Chef Ian.",
   url: ORIGIN,
   image: [ORIGIN + "/assets/og-home.jpg", ORIGIN + "/assets/experience/house-dusk.jpg"],
   logo: ORIGIN + "/assets/logo.jpg",

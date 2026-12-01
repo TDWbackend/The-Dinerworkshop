@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = pageMeta(
   "/",
   "The Dinerworkshop · Heritage Private Dining in Sembawang, Singapore",
-  "Generational Hainanese heritage, culinary precision and an exclusive 1924 colonial sanctuary. Single-sitting private omakase dining in Sembawang, Singapore.",
+  "Generational Hainanese heritage, culinary precision and an exclusive 1923 colonial sanctuary. Single-sitting private omakase dining in Sembawang, Singapore.",
 );
 
 export default function HomePage() {
@@ -243,7 +243,7 @@ export default function HomePage() {
                       The Arrival
                     </h3>
                     <p>
-                      Step off the beaten path into our 1924 colonial sanctuary.
+                      Step off the beaten path into our 1923 colonial sanctuary.
                     </p>
                   </div>
                 </article>
