@@ -1,12 +1,14 @@
 import { BootScript } from "@/components/BootScript";
 import { POT_BOOT, TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, claypot, crumbs, pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Signature Claypot Rice · The Dinerworkshop",
-  description: "Our crown jewel: Signature Claypot Rice, an homage to grandma, Po Po’s recipe, elevated with a subtle Japanese nuance. Available for private takeaway.",
-};
+export const metadata: Metadata = pageMeta(
+  "/claypot",
+  "Signature Claypot Rice Takeaway, Singapore · The Dinerworkshop",
+  "Our crown jewel: Signature Claypot Rice, an homage to grandma, Po Po’s recipe, elevated with a subtle Japanese nuance. Private takeaway from $80, pick up every Monday.",
+);
 
 export default function ClaypotPage() {
   return (
@@ -530,6 +532,8 @@ export default function ClaypotPage() {
           </a>
         </div>
       </footer>
+      {claypot.map(p => <JsonLd key={p.name} data={p} />)}
+      <JsonLd data={crumbs("/claypot")} />
       <Scripts
         srcs={[
           "/assets/pages/claypot.js?v=3",

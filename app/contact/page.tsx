@@ -1,12 +1,14 @@
 import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, crumbs, pageMeta, restaurant } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Contact Us · The Dinerworkshop",
-  description: "Concierge & Contact: reach The Dinerworkshop in the Sembawang Colonial Enclave, near Sembawang Park. WhatsApp +65 8071 0506.",
-};
+export const metadata: Metadata = pageMeta(
+  "/contact",
+  "Contact Us · The Dinerworkshop, Sembawang, Singapore",
+  "Concierge & Contact: The Dinerworkshop, 17 Admiralty Road East, Singapore 759975, in the Sembawang Colonial Enclave near Sembawang Park. WhatsApp +65 8071 0506.",
+);
 
 export default function ContactPage() {
   return (
@@ -251,6 +253,8 @@ export default function ContactPage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={restaurant} />
+      <JsonLd data={crumbs("/contact")} />
       <Scripts
         srcs={[
           "/assets/pages/contact.js?v=1",

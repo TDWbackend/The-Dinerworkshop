@@ -1,12 +1,29 @@
 import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, crumbs, faqPage, pageMeta, restaurant } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Dining · The Dinerworkshop",
-  description: "The Bespoke Dining Experience at The Dinerworkshop, Sembawang: the evening, how the personalized omakase works, the estate, prices, group size and booking.",
-};
+export const metadata: Metadata = pageMeta(
+  "/dining",
+  "Private Omakase Dining in Sembawang, Singapore · The Dinerworkshop",
+  "Private omakase dining at The Dinerworkshop, Sembawang: $150+ to $250+ per guest, 6–10 guests, one sitting per evening, Tue – Sun. Complimentary BYOB for the first bottle.",
+);
+
+// The questions and answers on the page. The same list is handed to search engines and AI assistants as labelled
+// questions (see lib/seo), so the two can never differ. The answers use the wording already on this page.
+const FAQS: [string, string][] = [
+  ["How much is private dining at The Dinerworkshop?", "Bespoke Omakase Dinners are $150+ to $250+ per guest, tailored to ingredient selections."],
+  ["How many guests can we bring?", "6–10 guests. The entire estate hall is exclusively yours, with only a single sitting hosted per evening."],
+  ["Which days are you open?", "Tuesday through Sunday, 7:00 PM til late. Minimum 2 weeks advance reservation only."],
+  ["How do we reserve an evening?", "Submit your preferred date and group size via our concierge page (at least 2 weeks in advance). A 50% non-refundable payment secures your exclusive evening on the calendar. Remaining 50% payment on the day of dining."],
+  ["Where is The Dinerworkshop?", "17 Admiralty Road East, Singapore 759975, near Sembawang Park."],
+  ["May we bring our personal wine collection?", "Absolutely. We offer complimentary corkage for the 1st bottle. No cakeage fee too as we simply love celebrations!"],
+  ["Is private parking available?", "Yes, 2 private parking spaces are available within our estate grounds. More parking spaces are available further down the road."],
+  ["Can you accommodate dietary requirements or allergies?", "Because every menu is fully bespoke, we seamlessly accommodate vegetarian, pescatarian, gluten-free, or specific dietary requirements with advance consultation."],
+  ["May we request rare or premium ingredients?", "Certainly. During your menu discovery consultation, we can incorporate specific luxury delicacies into your customized menu."],
+  ["Are pets welcome at The Dinerworkshop?", "Yes, absolutely! As proud pawparents to a rescued dog and cat, our home and estate grounds are warmly open to your well-behaved furry family members. Please let us know in advance so we can ensure a comfortable setup for them as well."],
+];
 
 export default function DiningPage() {
   return (
@@ -377,42 +394,17 @@ export default function DiningPage() {
               </h2>
             </div>
             <div>
-              <details className="rv" open>
-                <summary>
-                  May we bring our personal wine collection?
-                  <i></i>
-                </summary>
-                <p>
-                  Absolutely. We offer complimentary corkage for the 1st bottle. No cakeage fee too as we simply love celebrations!
-                </p>
-              </details>
-              <details className="rv d1">
-                <summary>
-                  Is private parking available?
-                  <i></i>
-                </summary>
-                <p>
-                  Yes, 2 private parking spaces are available within our estate grounds. More parking spaces are available further down the road.
-                </p>
-              </details>
-              <details className="rv d2">
-                <summary>
-                  May we request rare or premium ingredients?
-                  <i></i>
-                </summary>
-                <p>
-                  Certainly. During your menu discovery consultation, we can incorporate specific luxury delicacies into your customized menu.
-                </p>
-              </details>
-              <details className="rv d3">
-                <summary>
-                  Are pets welcome at The Dinerworkshop?
-                  <i></i>
-                </summary>
-                <p>
-                  Yes, absolutely! As proud pawparents to a rescued dog and cat, our home and estate grounds are warmly open to your well-behaved furry family members. Please let us know in advance so we can ensure a comfortable setup for them as well.
-                </p>
-              </details>
+              {FAQS.map(([q, a], i) => (
+                <details className={"rv" + ["", " d1", " d2", " d3"][i % 4]} open={i === 0} key={q}>
+                  <summary>
+                    {q}
+                    <i></i>
+                  </summary>
+                  <p>
+                    {a}
+                  </p>
+                </details>
+              ))}
             </div>
           </div>
         </div>
@@ -584,6 +576,9 @@ export default function DiningPage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={restaurant} />
+      <JsonLd data={faqPage(FAQS)} />
+      <JsonLd data={crumbs("/dining")} />
       <Scripts
         srcs={[
           "/assets/pages/dining.js?v=1",

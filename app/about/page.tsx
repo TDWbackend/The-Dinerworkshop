@@ -1,12 +1,14 @@
 import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, crumbs, pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "About Us · The Dinerworkshop",
-  description: "Why The Dinerworkshop: cherished Hainanese family recipes studied, perfected and elevated by Chef Ian, in a historic family home in Sembawang.",
-};
+export const metadata: Metadata = pageMeta(
+  "/about",
+  "About Us · Chef Ian’s Hainanese Heritage · The Dinerworkshop",
+  "Why The Dinerworkshop: cherished Hainanese family recipes studied, perfected and elevated by Chef Ian, in a historic family home in Sembawang.",
+);
 
 export default function AboutPage() {
   return (
@@ -417,6 +419,7 @@ export default function AboutPage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={crumbs("/about")} />
       <Scripts
         srcs={[
           "/assets/pages/about.js?v=1",

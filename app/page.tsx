@@ -1,18 +1,20 @@
 import { BootScript } from "@/components/BootScript";
 import { PRELOAD_BOOT, TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, pageMeta, restaurant, website } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "The Dinerworkshop · Heritage Private Dining, Sembawang",
-  description: "Generational Hainanese heritage, culinary precision and an exclusive 1924 colonial sanctuary. Single-sitting private omakase dining in Sembawang, Singapore.",
-};
+export const metadata: Metadata = pageMeta(
+  "/",
+  "The Dinerworkshop · Heritage Private Dining in Sembawang, Singapore",
+  "Generational Hainanese heritage, culinary precision and an exclusive 1924 colonial sanctuary. Single-sitting private omakase dining in Sembawang, Singapore.",
+);
 
 export default function HomePage() {
   return (
     <>
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap"} precedence="dw" />
-      <link rel="stylesheet" href="/assets/pages/home.css?v=3" precedence="dw" />
+      <link rel="stylesheet" href="/assets/pages/home.css?v=4" precedence="dw" />
       <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href="/assets/reviews.css" precedence="dw" />
@@ -283,6 +285,57 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      {/* ─────────────── the key facts, in the Dining page's own words: price, group size, days, BYOB ─────────────── */}
+      <section className="glance" id="details" aria-label="Private dining details">
+        <div className="inner">
+          <div className="glance__row">
+            <div className="glance__fact rv">
+              <div className="k">
+                Bespoke Omakase Dinners
+              </div>
+              <div className="v">
+                $150+ to $250+
+              </div>
+              <div className="s">
+                per guest
+              </div>
+            </div>
+            <div className="glance__fact rv d1">
+              <div className="k">
+                Group Size
+              </div>
+              <div className="v">
+                6–10 guests
+              </div>
+              <div className="s">
+                The entire estate hall, exclusively yours
+              </div>
+            </div>
+            <div className="glance__fact rv d2">
+              <div className="k">
+                Operating Days
+              </div>
+              <div className="v">
+                Tue – Sun
+              </div>
+              <div className="s">
+                Minimum 2 weeks advance reservation only
+              </div>
+            </div>
+            <div className="glance__fact rv d3">
+              <div className="k">
+                {"Corkage & Cakeage Policy"}
+              </div>
+              <div className="v">
+                Complimentary BYOB
+              </div>
+              <div className="s">
+                For the first bottle. No cakeage fee.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
       {/* ─────────────── Google reviews: the real ones, words left, two drifting columns right ─────────────── */}
       <section className="greviews" id="reviews">
         <div className="inner greviews__grid">
@@ -451,6 +504,8 @@ export default function HomePage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={restaurant} />
+      <JsonLd data={website} />
       <Scripts
         srcs={[
           "/assets/pages/home.js?v=2",

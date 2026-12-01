@@ -1,12 +1,14 @@
 import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, crumbs, pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Our Sensory Kitchen · Cooking Class · The Dinerworkshop",
-  description: "“Our Sensory Kitchen” is a hands-on culinary workshop designed to teach children meal preparation as a vital, empowering life skill.",
-};
+export const metadata: Metadata = pageMeta(
+  "/classes",
+  "Our Sensory Kitchen · Children’s Cooking Class · The Dinerworkshop",
+  "“Our Sensory Kitchen” is a hands-on culinary workshop designed to teach children meal preparation as a vital, empowering life skill.",
+);
 
 export default function ClassesPage() {
   return (
@@ -373,6 +375,7 @@ export default function ClassesPage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={crumbs("/classes")} />
       <Scripts
         srcs={[
           "/assets/pages/classes.js?v=1",

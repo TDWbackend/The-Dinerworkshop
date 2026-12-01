@@ -1,13 +1,15 @@
 import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { JsonLd, crumbs, pageMeta } from "@/lib/seo";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions · The Dinerworkshop",
-  description: "Terms & Conditions for private dining reservations, events and Claypot Rice takeaway at The Dinerworkshop.",
-};
+export const metadata: Metadata = pageMeta(
+  "/terms",
+  "Terms & Conditions · The Dinerworkshop",
+  "Terms & Conditions for private dining reservations, events and Claypot Rice takeaway at The Dinerworkshop.",
+);
 
 // The wording is the client's own document ("Terms & Conditions — The Diner Workshop", last updated 25 Nov 2026),
 // set out as written. Each clause is [its title, its text]; a section with `list` is a run of untitled points.
@@ -325,6 +327,7 @@ export default function TermsPage() {
           </a>
         </div>
       </footer>
+      <JsonLd data={crumbs("/terms")} />
       <Scripts
         srcs={[
           "/assets/pages/terms.js?v=1",
