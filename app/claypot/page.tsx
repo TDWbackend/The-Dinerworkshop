@@ -117,7 +117,7 @@ export default function ClaypotPage() {
                     <img className="ing__pic" src="/assets/claypot/chicken.webp" alt="" width="480" height="480" loading="lazy" />
                     <div className="ing__txt">
                       <h3>
-                        Fresh Sakura Chicken
+                        Fresh Hormone‑free Organic Chicken
                       </h3>
                       <p>
                         Tender boneless chicken thighs
@@ -459,6 +459,10 @@ export default function ClaypotPage() {
                 {" "}
                 <a href="/dining">
                   Dining
+                </a>
+                {" "}
+                <a href="/dining#faq">
+                  FAQs
                 </a>
                 {" "}
                 <a href="/claypot" aria-current="page">

@@ -304,6 +304,10 @@ export default function ClassesPage() {
                   Dining
                 </a>
                 {" "}
+                <a href="/dining#faq">
+                  FAQs
+                </a>
+                {" "}
                 <a href="/claypot">
                   Claypot Rice
                 </a>

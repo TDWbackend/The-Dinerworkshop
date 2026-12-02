@@ -82,6 +82,8 @@ export const restaurant = {
     { "@type": "LocationFeatureSpecification", name: "No cakeage fee", value: true },
     { "@type": "LocationFeatureSpecification", name: "2 private parking spaces", value: true },
     { "@type": "LocationFeatureSpecification", name: "Pets welcome", value: true },
+    { "@type": "LocationFeatureSpecification", name: "Children welcome", value: true },
+    { "@type": "LocationFeatureSpecification", name: "Events on the estate grounds", value: true },
   ],
   sameAs: ["https://instagram.com/TheDinerworkshop"],
 };

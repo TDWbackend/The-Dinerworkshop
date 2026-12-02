@@ -113,6 +113,10 @@ export default function NotFound() {
                   Dining
                 </a>
                 {" "}
+                <a href="/dining#faq">
+                  FAQs
+                </a>
+                {" "}
                 <a href="/claypot">
                   Claypot Rice
                 </a>

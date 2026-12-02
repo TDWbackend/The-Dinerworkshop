@@ -365,3 +365,6 @@ details p { padding: 0 0 24px; color: var(--muted); max-width: 62ch; }
 .booking__grid > div:first-child::before { content: "How to book"; }
 .booking .side h3.policy__title, .booking__grid > div:first-child::before { margin: 0; font-size: 11.5px; line-height: 18px; height: 18px; font-weight: 500; letter-spacing: .24em; }
 .policy .row { padding: 22px 0; }
+/* the footer's "FAQs" link lands here, clear of the fixed header */
+.faq { scroll-margin-top: 90px; }
+details p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

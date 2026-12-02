@@ -1,6 +1,7 @@
 import { BootScript } from "@/components/BootScript";
 import { PRELOAD_BOOT, TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
+import { FaqList } from "@/lib/faqs";
 import { JsonLd, pageMeta, restaurant, website } from "@/lib/seo";
 import type { Metadata } from "next";
 
@@ -14,7 +15,7 @@ export default function HomePage() {
   return (
     <>
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap"} precedence="dw" />
-      <link rel="stylesheet" href="/assets/pages/home.css?v=4" precedence="dw" />
+      <link rel="stylesheet" href="/assets/pages/home.css?v=5" precedence="dw" />
       <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href="/assets/reviews.css" precedence="dw" />
@@ -405,6 +406,17 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      {/* ─────────────── questions: Ian's FAQ, the same list as the Dining page ─────────────── */}
+      <section className="hfaq" id="faq">
+        <div className="inner hfaq__grid">
+          <h2 className="rv">
+            Frequently Asked Questions
+          </h2>
+          <div>
+            <FaqList />
+          </div>
+        </div>
+      </section>
       <footer className="foot">
         <div className="inner foot__top">
           <div className="foot__brand">
@@ -431,6 +443,10 @@ export default function HomePage() {
                 {" "}
                 <a href="/dining">
                   Dining
+                </a>
+                {" "}
+                <a href="/dining#faq">
+                  FAQs
                 </a>
                 {" "}
                 <a href="/claypot">

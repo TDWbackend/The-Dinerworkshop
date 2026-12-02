@@ -2,6 +2,7 @@ import { BootScript } from "@/components/BootScript";
 import { TX_BOOT } from "@/lib/boot";
 import { Scripts } from "@/components/Scripts";
 import { JsonLd, crumbs, faqPage, pageMeta, restaurant } from "@/lib/seo";
+import { FAQS, FaqList } from "@/lib/faqs";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = pageMeta(
@@ -10,26 +11,11 @@ export const metadata: Metadata = pageMeta(
   "Private omakase dining at The Dinerworkshop, Sembawang: $150+ to $250+ per guest, 6–10 guests, one sitting per evening, Tue – Sun. Complimentary BYOB for the first bottle.",
 );
 
-// The questions and answers on the page. The same list is handed to search engines and AI assistants as labelled
-// questions (see lib/seo), so the two can never differ. The answers use the wording already on this page.
-const FAQS: [string, string][] = [
-  ["How much is private dining at The Dinerworkshop?", "Bespoke Omakase Dinners are $150+ to $250+ per guest, tailored to ingredient selections."],
-  ["How many guests can we bring?", "6–10 guests. The entire estate hall is exclusively yours, with only a single sitting hosted per evening."],
-  ["Which days are you open?", "Tuesday through Sunday, 7:00 PM til late. Minimum 2 weeks advance reservation only."],
-  ["How do we reserve an evening?", "Submit your preferred date and group size via our concierge page (at least 2 weeks in advance). A 50% non-refundable payment secures your exclusive evening on the calendar. Remaining 50% payment on the day of dining."],
-  ["Where is The Dinerworkshop?", "17 Admiralty Road East, Singapore 759975, near Sembawang Park."],
-  ["May we bring our personal wine collection?", "Absolutely. We offer complimentary corkage for the 1st bottle. No cakeage fee too as we simply love celebrations!"],
-  ["Is private parking available?", "Yes, 2 private parking spaces are available within our estate grounds. More parking spaces are available further down the road."],
-  ["Can you accommodate dietary requirements or allergies?", "Because every menu is fully bespoke, we seamlessly accommodate vegetarian, pescatarian, gluten-free, or specific dietary requirements with advance consultation."],
-  ["May we request rare or premium ingredients?", "Certainly. During your menu discovery consultation, we can incorporate specific luxury delicacies into your customized menu."],
-  ["Are pets welcome at The Dinerworkshop?", "Yes, absolutely! As proud pawparents to a rescued dog and cat, our home and estate grounds are warmly open to your well-behaved furry family members. Please let us know in advance so we can ensure a comfortable setup for them as well."],
-];
-
 export default function DiningPage() {
   return (
     <>
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap"} precedence="dw" />
-      <link rel="stylesheet" href="/assets/pages/dining.css?v=1" precedence="dw" />
+      <link rel="stylesheet" href="/assets/pages/dining.css?v=2" precedence="dw" />
       <link rel="stylesheet" href="/assets/book.css?v=3" precedence="dw" />
       <link rel="stylesheet" href="/assets/foot.css?v=4" precedence="dw" />
       <link rel="stylesheet" href={"https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400&family=Inter:wght@300;400;500&display=swap"} precedence="dw" />
@@ -122,7 +108,7 @@ export default function DiningPage() {
                 The Culinary Discovery
               </h3>
               <p>
-                Upon booking, we guide you through a preference questionnaire to understand your palate, dietary nuances, occasion, and preferred budget. We recommend a minimum of 2 weeks in advance to avoid disappointment.
+                Upon booking, we guide you through a culinary discovery questionnaire to understand your palate, dietary nuances, occasion, and preferred budget. We recommend a minimum of 2 weeks in advance to avoid disappointment.
               </p>
             </div>
           </article>
@@ -384,7 +370,7 @@ export default function DiningPage() {
               </div>
             </div>
           </div>
-          <div className="faq">
+          <div className="faq" id="faq">
             <div className="rv">
               <p className="pre">
                 FAQ
@@ -394,17 +380,7 @@ export default function DiningPage() {
               </h2>
             </div>
             <div>
-              {FAQS.map(([q, a], i) => (
-                <details className={"rv" + ["", " d1", " d2", " d3"][i % 4]} open={i === 0} key={q}>
-                  <summary>
-                    {q}
-                    <i></i>
-                  </summary>
-                  <p>
-                    {a}
-                  </p>
-                </details>
-              ))}
+              <FaqList />
             </div>
           </div>
         </div>
@@ -503,6 +479,10 @@ export default function DiningPage() {
                 {" "}
                 <a href="/dining" aria-current="page">
                   Dining
+                </a>
+                {" "}
+                <a href="/dining#faq">
+                  FAQs
                 </a>
                 {" "}
                 <a href="/claypot">
