@@ -263,7 +263,7 @@ export default function ContactPage() {
         srcs={[
           "/assets/pages/contact.js?v=1",
           "/assets/db.js?v=5",
-          "/assets/book.js?v=10",
+          "/assets/book.js?v=11",
           "/assets/wa.js?v=2",
           "/assets/btn.js",
           "/assets/motion.js?v=5",

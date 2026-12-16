@@ -526,7 +526,7 @@ export default function HomePage() {
         srcs={[
           "/assets/pages/home.js?v=2",
           "/assets/db.js?v=5",
-          "/assets/book.js?v=10",
+          "/assets/book.js?v=11",
           "/assets/wa.js?v=2",
           "/assets/fly.js?v=2",
           "/assets/reviews.js",

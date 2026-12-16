@@ -9,7 +9,7 @@
   // budget per guest: the two menus Ian offers
   const budgets = [[150, "Minimum 7 dishes"], [250, "Minimum 11 dishes"]];
   const MIN_G = 6, MAX_G = 10;              // doc: minimum 6, maximum 10 guests
-  const LEAD_DAYS = 14;                       // doc: at least 2 weeks in advance
+  const LEAD_DAYS = 0;                        // every date from today is open except Mondays (Ian, 2026-12-16); Ian checks and confirms each one
 
   const ico = {
     celebration: '<svg class="ic" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-14 12 17)"><path d="M8.5 6h7l-1 8.5a2.5 2.5 0 0 1-5 0z"/><path d="M12 17v9M9 26h6"/></g><g transform="rotate(14 24 17)"><path d="M20.5 6h7l-1 8.5a2.5 2.5 0 0 1-5 0z"/><path d="M24 17v9M21 26h6"/></g><path d="M18 1.5v3M16.5 3h3M13 3.5l.8 1.2M23 3.5l-.8 1.2"/></svg>',
@@ -72,8 +72,7 @@
                 <li class="k-res" id="bkCalKeyRes" hidden>Reserved</li>
               </ul>
             </div>
-            <em class="hint">Tuesday to Sunday, at least 2 weeks in advance.</em>
-            <em class="bk__err" id="bkDateErr">Please choose a Tuesday to Sunday at least 2 weeks from today.</em>
+            <em class="bk__err" id="bkDateErr">Please choose a date, Tuesday to Sunday.</em>
           </div>
           <label class="bk__field">
             <span>Dietary requirements</span>
@@ -153,7 +152,7 @@
     .catch(() => {});
 
   // the closing screen, three ways: saved for Ian, handed to WhatsApp, or could not be saved
-  const DATE_ERR = "Please choose a Tuesday to Sunday at least 2 weeks from today.";
+  const DATE_ERR = "Please choose a date, Tuesday to Sunday.";
   const TAKEN_ERR = "That evening is already reserved. Please choose another date.";
   function done(how) {
     const sub = $("bkDoneSub"), lead = $("bkAltLead"), wa = $("bkWaAgain"), alt = root.querySelector(".bk__done .alt");
@@ -174,7 +173,7 @@
     }
   }
 
-  // date: earliest allowed is two weeks from today
+  // date: earliest allowed is today
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const minDate = () => { const d = new Date(); d.setDate(d.getDate() + LEAD_DAYS); return iso(d); };
 
