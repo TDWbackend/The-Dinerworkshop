@@ -52,12 +52,12 @@ async function editionOf(o: { edition: string; total: number; qty: number }) {
 }
 
 // A guest has just submitted a form: one email to them, one to Ian. Neither may stop the request being saved, so a
-// failure is only logged. Answers whether the guest's email went out.
+// failure is only logged. Answers whether each email was accepted for sending: the guest's, and Ian's.
 async function pair(guest: string | null | undefined, toGuest: Mail, toIan: Mail) {
-  if (!RESEND) return false;
-  const [g] = await Promise.allSettled([guest ? send(guest, toGuest) : Promise.reject(new Error("no address")), send(NOTIFY, toIan)]
+  if (!RESEND) return { guest: false, ian: false };
+  const [g, i] = await Promise.allSettled([guest ? send(guest, toGuest) : Promise.reject(new Error("no address")), send(NOTIFY, toIan)]
     .map(p => p.catch(e => { console.error("email", e); throw e; })));
-  return g.status === "fulfilled";
+  return { guest: g.status === "fulfilled", ian: i.status === "fulfilled" };
 }
 export const emailBookingRequest = (r: Booking) => pair(r.email, bookingReceived(r, SITE), bookingNotify(r, SITE));
 export async function emailClaypotOrder(o: Order & { edition: string }) {

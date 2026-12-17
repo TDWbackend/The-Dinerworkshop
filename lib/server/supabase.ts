@@ -21,9 +21,16 @@ export async function db(actor: Actor, path: string, init: RequestInit & { prefe
   const res = await fetch(SB_URL + "/rest/v1" + path, { ...rest, headers, cache: "no-store" });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error((data && data.message) || "Database error " + res.status);
+  if (!res.ok) throw new DbError(res.status, (data && data.message) || "Database error " + res.status);
   return data;
 }
+
+// A refused database request. `status` is the database's HTTP answer (401 = the key was not accepted, 403 = not
+// allowed). The routes pass only this number on to the page, so a failure can be told apart without the server log.
+export class DbError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+export const dbCode = (e: unknown) => (e instanceof DbError ? "db-" + e.status : "server");
 
 // is this access token a signed-in account the database lists as an admin?
 export async function isAdmin(token: string) {

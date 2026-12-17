@@ -6,7 +6,7 @@
 // Environment variables (Vercel, never NEXT_PUBLIC_):
 //   SUPABASE_SECRET_KEY   the Supabase secret key (visitors may not add claypot orders themselves)
 import { emailClaypotOrder } from "@/lib/server/email";
-import { db, json, SB_URL, SERVICE } from "@/lib/server/supabase";
+import { db, dbCode, json, SB_URL, SERVICE } from "@/lib/server/supabase";
 
 const MAX_POTS = 10;
 const BACKEND = { service: true } as const;
@@ -46,10 +46,11 @@ export async function POST(req: Request) {
       body: JSON.stringify({ status: "pending", source: "website", name, phone, email, pickup_date: pickup, edition, qty, keep_pot: !!b.keep_pot }),
     });
     const order = rows[0];
-    return json(200, { ok: true, order: "CP-" + order.invoice_no, emailed: await emailClaypotOrder(order) });
+    const mail = await emailClaypotOrder(order);
+    return json(200, { ok: true, order: "CP-" + order.invoice_no, emailed: mail.guest, notified: mail.ian });
   } catch (e) {
     console.error(e);
     const msg = e instanceof Error && /too many/i.test(e.message) ? e.message : "We could not take your order just now. Please try again.";
-    return json(500, { error: msg });
+    return json(500, { error: msg, code: dbCode(e) });
   }
 }
